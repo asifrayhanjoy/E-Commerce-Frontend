@@ -1,4 +1,5 @@
 import axios from "axios";
+import { useAuthStore } from "@/store/useAuthStor";
 
 const normalizeApiRoot = (url: string) =>
   url.replace(/\/$/, "").replace(/\/api\/v1\/?$/, "");
@@ -35,8 +36,9 @@ let refreshSubscribers: (() => void)[] = [];
 
 // Handle logout and prevent infinite loops
 const handleLogout = () => {
-  if (window.location.pathname !== "/login") {
-    window.location.href = "/login";
+  useAuthStore.getState().setLoggedIn(false);
+  if (typeof window !== "undefined") {
+    window.dispatchEvent(new Event("auth:session-expired"));
   }
 };
 

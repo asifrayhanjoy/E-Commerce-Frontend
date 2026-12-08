@@ -12,7 +12,7 @@ import {
   X,
 } from "lucide-react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import { useState } from "react";
 import { useCart } from "@/contexts/CartContext";
 import { useWishlist } from "@/contexts/WishlistContext";
@@ -21,22 +21,23 @@ import {
   PRODUCT_DETAILS_PATH,
   saveSelectedProductDetails,
 } from "@/utils/productDetailsRoute";
+import { getAuthModalUrl } from "@/utils/authModalUrl";
 import { getShopAvatarImage } from "@/utils/shopImages";
 import Ratings from "../Ratings/page";
+
+const PRODUCT_IMAGE_FALLBACK = "/product-placeholder.svg";
 
 const formatPrice = (value: number | string) => {
   const numericValue = Number(value);
 
   if (!Number.isFinite(numericValue)) {
-    return `$${value}`;
+    return `৳${value}`;
   }
 
-  return new Intl.NumberFormat("en-US", {
-    style: "currency",
-    currency: "USD",
+  return `৳${new Intl.NumberFormat("en-BD", {
     notation: numericValue >= 100000 ? "compact" : "standard",
     maximumFractionDigits: numericValue >= 100000 ? 1 : 0,
-  }).format(numericValue);
+  }).format(numericValue)}`;
 };
 
 const stripHtml = (value?: string) => {
@@ -108,16 +109,18 @@ const ProductQuickView = ({
   onClose: () => void;
 }) => {
   const [quantity, setQuantity] = useState(1);
-  const productImages = product?.images?.length
+  const productImages: string[] = product?.images?.length
     ? product.images
-        .map((image: { url?: string }) => image?.url)
-        .filter(Boolean)
-    : [imageUrl];
-  const [activeImage, setActiveImage] = useState(productImages[0] || imageUrl);
+        .map((image: { url?: unknown }) =>
+          typeof image?.url === "string" ? image.url.trim() : ""
+        )
+        .filter((url: string) => url.length > 0)
+    : [PRODUCT_IMAGE_FALLBACK];
+  const [activeImage, setActiveImage] = useState(productImages[0] || PRODUCT_IMAGE_FALLBACK);
   const shortDescription =
     stripHtml(product?.short_description) ||
     stripHtml(product?.detailed_description) ||
-    "No description available.";
+    "";
   const sizes = toList(product?.sizes);
   const shop = product?.Shop || product?.shop;
   const shopName = typeof shop?.name === "string" ? shop.name.trim() : "";
@@ -149,13 +152,26 @@ const ProductQuickView = ({
 
         <div className="flex min-h-[720px] flex-col justify-between bg-white px-8 pb-8 pt-20">
           <div className="flex flex-1 items-center justify-center">
-            <img
-              src={activeImage}
-              alt={productTitle}
-              width={520}
-              height={520}
-              className="max-h-[520px] w-full object-contain"
-            />
+            {activeImage ? (
+              <img
+                loading="lazy"
+                src={activeImage}
+                onError={(event) => {
+                  event.currentTarget.onerror = null;
+                  event.currentTarget.src = PRODUCT_IMAGE_FALLBACK;
+                }}
+                alt={productTitle}
+                width={520}
+                height={520}
+                className="max-h-[520px] w-full object-contain"
+              />
+            ) : (
+              <div
+                role="img"
+                aria-label={productTitle || "Product image"}
+                className="h-[520px] w-full rounded-3xl bg-slate-100"
+              />
+            )}
           </div>
 
           <div className="mt-8 flex gap-4">
@@ -169,6 +185,7 @@ const ProductQuickView = ({
                 onClick={() => setActiveImage(image)}
               >
                 <img
+                  loading="lazy"
                   src={image}
                   alt={productTitle}
                   width={80}
@@ -186,6 +203,7 @@ const ProductQuickView = ({
               <div className="flex items-start gap-4">
                 {shopAvatar ? (
                   <img
+                    loading="lazy"
                     src={shopAvatar}
                     alt={shopName || "Shop avatar"}
                     width={76}
@@ -306,7 +324,7 @@ const ProductQuickView = ({
                     ? `Add to cart, ${cartQuantity} in cart`
                     : "Add to cart"
                 }
-                className="relative flex h-[52px] cursor-pointer items-center gap-3 rounded-xl bg-[#0b0f19] px-8 text-lg font-bold text-white shadow-md transition hover:-translate-y-0.5 hover:bg-blue-700"
+                className="relative flex h-[52px] cursor-pointer items-center gap-3 rounded-xl bg-[#0b0f19] px-8 text-lg font-bold text-white shadow-md transition hover:-translate-y-0.5 hover:bg-sky-500 hover:text-slate-950"
                 onClick={() => onAddToCart(quantity)}
               >
                 <ShoppingBag size={24} />
@@ -373,13 +391,16 @@ const ProductCard = ({
 }) => {
   const [isQuickViewOpen, setIsQuickViewOpen] = useState(false);
   const router = useRouter();
+  const pathname = usePathname();
   const { user, isLoading } = useUser();
   const { addToCart, getCartQuantity } = useCart();
   const { isInWishlist, toggleWishlist } = useWishlist();
-  const imageUrl =
-    product?.images?.[0]?.url ||
-    "https://images.unsplash.com/photo-1635405074683-96d6921a2a68?w=500&auto=format";
-  const productTitle = product?.title || "Untitled product";
+  const firstImageUrl =
+    typeof product?.images?.[0]?.url === "string"
+      ? product.images[0].url.trim()
+      : "";
+  const imageUrl = firstImageUrl || PRODUCT_IMAGE_FALLBACK;
+  const productTitle = product?.title || "";
   const productName =
     product?.Shop?.name ||
     product?.shop?.name ||
@@ -390,6 +411,9 @@ const ProductCard = ({
   const regularPrice = product?.regular_price;
   const soldCount =
     product?.sold ?? product?.totalSold ?? product?.sold_out ?? 0;
+  const reviewCount =
+    Number(product?.reviewCount ?? product?.reviewsCount ?? product?.reviews?.length ?? product?.productReviews?.length ?? 0);
+  const shortDescription = stripHtml(product?.short_description);
   const isWishlisted = isInWishlist(product);
   const cartQuantity = getCartQuantity(product);
   const isAddedToCart = cartQuantity > 0;
@@ -400,7 +424,7 @@ const ProductCard = ({
     }
 
     if (!isLoading && !user) {
-      router.push("/login");
+      router.push(getAuthModalUrl(pathname));
       return;
     }
 
@@ -413,7 +437,7 @@ const ProductCard = ({
     }
 
     if (!user) {
-      router.push("/login");
+      router.push(getAuthModalUrl(pathname));
       return;
     }
 
@@ -421,7 +445,7 @@ const ProductCard = ({
   };
 
   return (
-    <article className="fade-up group relative flex h-[430px] w-full flex-col overflow-hidden rounded-[24px] border border-slate-200/80 bg-white shadow-[0_18px_38px_-28px_rgba(15,23,42,0.48)] transition duration-500 hover:-translate-y-1 hover:border-blue-200 hover:shadow-[0_28px_58px_-30px_rgba(15,23,42,0.38)]">
+    <article className="fade-up group relative flex h-[520px] w-full flex-col overflow-hidden rounded-[24px] border border-slate-200/80 bg-white shadow-[0_18px_38px_-28px_rgba(15,23,42,0.48)] transition duration-500 hover:-translate-y-1 hover:border-blue-200 hover:shadow-[0_28px_58px_-30px_rgba(15,23,42,0.38)]">
       {isEvent && (
         <div className="absolute left-4 top-4 z-10 rounded-full border border-rose-200/70 bg-white/90 px-3 py-1.5 text-[10px] font-extrabold tracking-[0.16em] text-rose-700 shadow-sm backdrop-blur">
           OFFER
@@ -440,13 +464,25 @@ const ProductCard = ({
           onClick={() => saveSelectedProductDetails(product)}
           className="image-zoom block h-full w-full overflow-hidden"
         >
-          <img
-            src={imageUrl}
-            alt={product?.title || "Product image"}
-            width={300}
-            height={300}
-            className="h-full w-full object-contain p-5 transition-transform duration-700 ease-out group-hover:scale-105"
-          />
+          {imageUrl ? (
+            <img
+              src={imageUrl}
+              onError={(event) => {
+                event.currentTarget.onerror = null;
+                event.currentTarget.src = PRODUCT_IMAGE_FALLBACK;
+              }}
+              alt={product?.title || "Product image"}
+              width={300}
+              height={300}
+              className="h-full w-full object-contain p-5 transition-transform duration-700 ease-out group-hover:scale-105"
+            />
+          ) : (
+            <div
+              role="img"
+              aria-label={product?.title || "Product image"}
+              className="h-full w-full bg-slate-100"
+            />
+          )}
         </Link>
 
         <div className="absolute bottom-4 right-4 flex flex-col gap-2 sm:translate-x-2 sm:opacity-0 sm:transition-all sm:duration-300 sm:group-hover:translate-x-0 sm:group-hover:opacity-100 sm:group-focus-within:translate-x-0 sm:group-focus-within:opacity-100">
@@ -509,9 +545,15 @@ const ProductCard = ({
           </h3>
         </Link>
 
-        <div className="mt-2">
+        <div className="mt-2 flex items-center gap-2">
           <Ratings rating={product?.ratings} />
+          <span className="text-[11px] font-semibold text-slate-400">({reviewCount})</span>
         </div>
+        {shortDescription && (
+          <p className="mt-2 line-clamp-2 min-h-8 text-xs leading-4 text-slate-500">
+            {shortDescription}
+          </p>
+        )}
 
         <div className="mt-auto flex items-end justify-between gap-3 pt-4">
           <div className="flex min-w-0 items-end gap-2">
@@ -529,6 +571,25 @@ const ProductCard = ({
           <span className="shrink-0 whitespace-nowrap pb-0.5 text-[10px] font-bold text-slate-400">
             {soldCount} sold
           </span>
+        </div>
+        <div className="mt-3 grid grid-cols-2 gap-2">
+          <button
+            type="button"
+            onClick={() => handleAddToCart()}
+            className="h-10 rounded-lg border border-slate-300 bg-transparent text-xs font-black text-slate-800 transition hover:border-sky-500 hover:bg-sky-500 hover:text-slate-950 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-500/40 active:scale-[0.98]"
+          >
+            {isAddedToCart ? "Added to Cart" : "Add to Cart"}
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              handleAddToCart();
+              router.push("/cart");
+            }}
+            className="h-10 rounded-lg bg-amber-400 text-xs font-black text-slate-950 shadow-sm transition hover:bg-amber-300 hover:shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-300 active:scale-[0.98]"
+          >
+            Buy Now
+          </button>
         </div>
       </div>
 

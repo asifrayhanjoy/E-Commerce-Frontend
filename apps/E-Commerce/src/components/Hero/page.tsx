@@ -9,22 +9,66 @@ import {
   fetchSiteCustomization,
 } from "@/utils/siteCustomization";
 
+const DEFAULT_SHOWCASE_IMAGES = [
+  "https://images.unsplash.com/photo-1523275335684-37898b6baf30?auto=format&fit=crop&w=1400&q=85",
+  "https://images.unsplash.com/photo-1542291026-7eec264c27ff?auto=format&fit=crop&w=1400&q=85",
+  "https://images.unsplash.com/photo-1526170375885-4d8ecf77b99f?auto=format&fit=crop&w=1400&q=85",
+];
+const LEGACY_DEFAULT_SHOWCASE_IMAGES = [
+  "https://images.unsplash.com/photo-1441986300917-64674bd600d8",
+  "https://images.unsplash.com/photo-1441984904996-e0b6ba687e04",
+  "https://images.unsplash.com/photo-1472851294608-062f824d29cc",
+];
+
 const Hero = () => {
   const router = useRouter();
-  const [bannerImageFailed, setBannerImageFailed] = useState(false);
-  const { data: siteCustomization = emptySiteCustomization } = useQuery({
-    queryKey: ["site-customization", "admin-images-v3"],
-    queryFn: fetchSiteCustomization,
-    staleTime: 0,
+  const [activeSlide, setActiveSlide] = useState(0);
+  const { data: homeData } = useQuery({
+    queryKey: ["hero-home-products"],
+    queryFn: async () => {
+      const response = await fetch("/api/v1/products/get-home-products", { cache: "no-store" });
+      return response.json().catch(() => ({}));
+    },
+    staleTime: 60_000,
   });
-  const bannerUrl = siteCustomization.bannerUrl;
+  const { data: customization = emptySiteCustomization } = useQuery({
+    queryKey: ["site-customization"],
+    queryFn: fetchSiteCustomization,
+    staleTime: 60_000,
+  });
+  const slides = Array.isArray(homeData?.latestProducts)
+    ? homeData.latestProducts
+        .filter((product: any) =>
+          Array.isArray(product?.images) &&
+          product.images.some((image: any) => typeof image?.url === "string")
+        )
+        .slice(0, 5)
+    : [];
+  const savedShowcaseImages = customization.showcaseImages;
+  const hasLegacyDefaultImages =
+    savedShowcaseImages.length === 3 &&
+    savedShowcaseImages.every(
+      (image: string, index: number) =>
+        image.split("?")[0] === LEGACY_DEFAULT_SHOWCASE_IMAGES[index]
+    );
+  const showcaseImages =
+    savedShowcaseImages.length === 3 && !hasLegacyDefaultImages
+      ? savedShowcaseImages
+      : DEFAULT_SHOWCASE_IMAGES;
 
   useEffect(() => {
-    setBannerImageFailed(false);
-  }, [bannerUrl]);
+    setActiveSlide(0);
+    if (showcaseImages.length < 2) return;
+    const interval = window.setInterval(
+      () => setActiveSlide((current) => (current + 1) % showcaseImages.length),
+      5000
+    );
+    return () => window.clearInterval(interval);
+  }, [showcaseImages.length]);
 
   return (
-    <section className="relative isolate flex min-h-[620px] items-center overflow-hidden bg-[#0b0f19] py-16 text-white sm:min-h-[680px] lg:min-h-[740px]">
+    <>
+    <section className="relative isolate flex min-h-[500px] items-center overflow-hidden bg-[#0b0f19] py-9 text-white sm:min-h-[540px] lg:min-h-[580px]">
       <div
         aria-hidden="true"
         className="glow-pulse pointer-events-none absolute -left-36 top-0 size-[28rem] rounded-full bg-blue-600/20 blur-[100px]"
@@ -34,30 +78,30 @@ const Hero = () => {
         className="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_80%_48%,rgba(255,255,255,0.07),transparent_35%),linear-gradient(115deg,transparent_45%,rgba(255,255,255,0.035)_45.2%,transparent_45.6%)]"
       />
 
-      <div className="relative mx-auto grid w-[92%] max-w-[1320px] grid-cols-1 items-center gap-12 md:grid-cols-2 lg:gap-16">
-        <div className="fade-up relative z-10 py-5 md:py-12">
-          <p className="mb-5 inline-flex items-center gap-2 rounded-full border border-white/15 bg-white/[0.06] px-4 py-2 text-[11px] font-bold uppercase tracking-[0.2em] text-emerald-300 backdrop-blur">
+      <div className="relative mx-auto grid w-[92%] max-w-[1320px] grid-cols-1 items-center gap-8 md:grid-cols-2 lg:gap-12">
+        <div className="fade-up relative z-10 py-3 md:py-6">
+          <p className="mb-4 inline-flex items-center gap-2 rounded-full border border-white/15 bg-white/[0.06] px-3 py-1.5 text-[10px] font-bold uppercase tracking-[0.18em] text-emerald-300 backdrop-blur">
             <span className="size-1.5 rounded-full bg-emerald-300 shadow-[0_0_12px_#34d399]" />
             ARJ GROUP · THE CONSIDERED MARKETPLACE
           </p>
 
-          <h1 className="max-w-2xl text-5xl font-semibold leading-[1.03] tracking-[-0.055em] text-white sm:text-6xl lg:text-7xl">
+          <h1 className="max-w-xl text-4xl font-semibold leading-[1.04] tracking-[-0.045em] text-white sm:text-5xl lg:text-6xl">
             Find the pieces
             <span className="mt-2 block bg-gradient-to-r from-blue-300 via-white to-emerald-300 bg-clip-text text-transparent">
               that make life feel exceptional.
             </span>
           </h1>
 
-          <p className="mt-7 max-w-lg text-lg leading-8 text-slate-300 sm:text-xl">
+          <p className="mt-5 max-w-lg text-base leading-7 text-slate-300 sm:text-lg">
             Discover thoughtful essentials, distinctive collections, and
             independent sellers in one elevated marketplace.
           </p>
 
-          <div className="mt-9 flex flex-wrap gap-3">
+          <div className="mt-6 flex flex-wrap gap-3">
             <button
               type="button"
               onClick={() => router.push("/products")}
-              className="cta-shine group relative inline-flex min-h-14 items-center justify-center gap-3 overflow-hidden rounded-2xl bg-sky-400 px-7 text-sm font-extrabold tracking-wide text-[#07111f] shadow-[0_14px_36px_rgba(0,0,0,0.2)] transition duration-300 hover:-translate-y-1 hover:bg-sky-300 hover:shadow-[0_20px_44px_rgba(56,189,248,0.24)] focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-sky-300/40 active:translate-y-0"
+              className="cta-shine group relative inline-flex min-h-12 items-center justify-center gap-3 overflow-hidden rounded-xl bg-sky-400 px-6 text-sm font-extrabold tracking-wide text-[#07111f] transition duration-300 hover:-translate-y-0.5 hover:bg-sky-300 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-sky-300/40"
             >
               <span className="relative">Explore the collection</span>
               <MoveRight
@@ -68,7 +112,7 @@ const Hero = () => {
             <button
               type="button"
               onClick={() => router.push("/shops")}
-              className="inline-flex min-h-14 items-center justify-center rounded-2xl border border-white/20 bg-white/[0.06] px-6 text-sm font-bold text-white transition duration-300 hover:border-white/40 hover:bg-white/10 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-white/20"
+              className="inline-flex min-h-12 items-center justify-center rounded-xl border border-white/20 bg-white/[0.06] px-5 text-sm font-bold text-white transition duration-300 hover:border-white/40 hover:bg-white/10"
             >
               Meet the sellers
             </button>
@@ -91,52 +135,64 @@ const Hero = () => {
           </div>
         </div>
 
-        <div className="relative mx-auto flex min-h-[330px] w-full max-w-[610px] items-center justify-center md:min-h-[480px]">
-          <div
-            aria-hidden="true"
-            className="glow-pulse absolute left-1/2 top-1/2 aspect-square w-[75%] -translate-x-1/2 -translate-y-1/2 rounded-full bg-emerald-500/15 blur-[85px]"
-          />
-          <div
-            aria-hidden="true"
-            className="absolute left-1/2 top-1/2 aspect-square w-[84%] -translate-x-1/2 -translate-y-1/2 rounded-full border border-white/10"
-          />
-          {bannerUrl && !bannerImageFailed ? (
-            <img
-              src={bannerUrl}
-              alt="Store cover"
-              className="float-slow relative z-10 max-h-[440px] w-full max-w-[550px] object-contain drop-shadow-[0_35px_45px_rgba(0,0,0,0.38)]"
-              onError={() => setBannerImageFailed(true)}
-            />
-          ) : (
-            <div className="float-slow relative z-10 grid size-64 place-items-center rounded-[42%] border border-white/10 bg-gradient-to-br from-white/10 via-white/[0.035] to-blue-500/10 shadow-[inset_0_1px_0_rgba(255,255,255,0.14),0_32px_70px_rgba(0,0,0,0.24)] backdrop-blur sm:size-80">
-              <span className="grid size-44 place-items-center rounded-full border border-blue-300/30 bg-slate-950/70 text-center shadow-[0_0_80px_rgba(37,99,235,0.13)] sm:size-52">
-                <span>
-                  <span className="block text-5xl font-black tracking-[0.12em] text-blue-200 sm:text-6xl">
-                    ARJ
-                  </span>
-                  <span className="mt-2 block text-[10px] font-bold tracking-[0.45em] text-emerald-200">
-                    GROUP
-                  </span>
+        <div className="relative mx-auto h-[330px] w-full max-w-[560px] overflow-hidden rounded-[24px] border border-white/10 bg-white/[0.035] shadow-[0_24px_70px_rgba(0,0,0,.32)] md:h-[390px]">
+          {showcaseImages.map((imageUrl: string, index: number) => {
+            return (
+              <button
+                key={`${imageUrl}-${index}`}
+                type="button"
+                onClick={() => router.push("/products")}
+                className={`absolute inset-0 overflow-hidden ${
+                  activeSlide === index
+                    ? "z-10 animate-[showcaseEnter_900ms_cubic-bezier(.16,1,.3,1)_both]"
+                    : "pointer-events-none z-0 opacity-0 transition-all duration-700"
+                }`}
+                aria-label={`ARJ GROUP showcase image ${index + 1}`}
+              >
+                <img
+                  src={imageUrl}
+                  onError={(event) => {
+                    event.currentTarget.onerror = null;
+                    event.currentTarget.src = "/product-placeholder.svg";
+                  }}
+                  alt={`ARJ GROUP showcase ${index + 1}`}
+                  loading={index === 0 ? "eager" : "lazy"}
+                  className="h-full w-full object-cover"
+                />
+                <span className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-slate-950/90 to-transparent px-5 pb-5 pt-14 text-left">
+                  <span className="block text-xs font-bold uppercase tracking-[0.18em] text-sky-300">ARJ COLLECTION</span>
+                  <span className="mt-1 block truncate text-lg font-black text-white">Featured showcase {index + 1}</span>
                 </span>
-              </span>
+              </button>
+            );
+          })}
+          {showcaseImages.length > 1 && (
+            <div className="absolute bottom-3 right-4 z-20 flex gap-1.5">
+              {showcaseImages.map((_: string, index: number) => (
+                <button key={index} type="button" onClick={() => setActiveSlide(index)} aria-label={`Show slide ${index + 1}`} className={`h-1.5 rounded-full transition-all ${activeSlide === index ? "w-6 bg-sky-300" : "w-1.5 bg-white/50"}`} />
+              ))}
             </div>
           )}
-
-          <button
-            type="button"
-            onClick={() => router.push("/offers")}
-            className="float-slow absolute bottom-5 right-0 z-20 rounded-2xl border border-white/15 bg-slate-900/80 px-4 py-3 text-left shadow-2xl backdrop-blur-xl transition hover:border-emerald-300/50 sm:bottom-10 sm:right-2"
-          >
-            <span className="block text-[10px] font-bold uppercase tracking-[0.2em] text-slate-400">
-              Discover
-            </span>
-            <span className="mt-1 block text-lg font-bold text-emerald-300">
-              Current offers
-            </span>
-          </button>
         </div>
       </div>
     </section>
+    <div className="overflow-hidden border-y border-sky-400/15 bg-[#0b1020] py-2.5" aria-label="Store announcements">
+      <div className="marquee-track flex w-max items-center gap-10 whitespace-nowrap text-xs font-bold uppercase tracking-[0.12em] text-slate-300">
+        {[0, 1].map((copy) => (
+          <div key={copy} className="flex items-center gap-10">
+            {(slides.length ? slides : [{ title: "Marketplace highlights" }]).map((item: any, index: number) => (
+              <span key={`${copy}-${item.id || item._id || item.slug || index}`} className="flex items-center gap-3">
+                <span className="size-1.5 rounded-full bg-sky-300" />
+                {item.title || "Marketplace highlights"}
+              </span>
+            ))}
+            <span className="flex items-center gap-3"><span className="size-1.5 rounded-full bg-emerald-300" />Verified independent sellers</span>
+            <span className="flex items-center gap-3"><span className="size-1.5 rounded-full bg-amber-300" />Secure checkout</span>
+          </div>
+        ))}
+      </div>
+    </div>
+    </>
   );
 };
 

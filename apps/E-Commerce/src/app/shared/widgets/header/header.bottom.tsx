@@ -31,7 +31,7 @@ const HeaderBottom = () => {
               key={item.href}
               href={item.href}
               aria-current={isActive ? "page" : undefined}
-              className={`nav-underline group relative shrink-0 rounded-lg px-3 py-2 text-xs font-semibold tracking-wide transition duration-200 hover:bg-slate-800/65 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-400/35 sm:px-4 ${
+              className={`nav-underline group relative shrink-0 px-3 py-2 text-xs font-semibold tracking-wide transition duration-200 hover:text-white focus-visible:outline-none focus-visible:text-white sm:px-4 ${
                 isActive
                   ? "text-white"
                   : "text-slate-400"

@@ -14,21 +14,21 @@ import {
   saveSelectedProductDetails,
 } from "@/utils/productDetailsRoute";
 
+const PRODUCT_IMAGE_FALLBACK = "/product-placeholder.svg";
+
 const getProductKey = (product: WishlistProduct) => product.id || product.slug;
 
 const formatPrice = (value: number | string) => {
   const numericValue = Number(value);
 
   if (!Number.isFinite(numericValue)) {
-    return `$${value}`;
+    return `৳${value}`;
   }
 
-  return new Intl.NumberFormat("en-US", {
-    style: "currency",
-    currency: "USD",
+  return `৳${new Intl.NumberFormat("en-BD", {
     minimumFractionDigits: 2,
     maximumFractionDigits: 2,
-  }).format(numericValue);
+  }).format(numericValue)}`;
 };
 
 const getProductPrice = (product: WishlistProduct) =>
@@ -166,9 +166,8 @@ export default function WishlistPage() {
                   ? addedProductKeys[productKey]
                   : false;
                 const imageUrl =
-                  product.images?.[0]?.url ||
-                  "https://images.unsplash.com/photo-1635405074683-96d6921a2a68?w=500&auto=format";
-                const productTitle = product.title || "Untitled product";
+                  product.images?.[0]?.url?.trim() || PRODUCT_IMAGE_FALLBACK;
+                const productTitle = product.title || "";
 
                 return (
                   <div
@@ -187,6 +186,14 @@ export default function WishlistPage() {
                           width={76}
                           height={76}
                           className="h-full w-full object-cover object-top"
+                          onError={(event) => {
+                            if (
+                              event.currentTarget.getAttribute("src") !==
+                              PRODUCT_IMAGE_FALLBACK
+                            ) {
+                              event.currentTarget.src = PRODUCT_IMAGE_FALLBACK;
+                            }
+                          }}
                         />
                       </Link>
                       <Link

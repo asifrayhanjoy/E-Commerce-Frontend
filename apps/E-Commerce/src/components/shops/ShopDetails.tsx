@@ -171,15 +171,13 @@ const formatPrice = (value?: number | string) => {
   const numericValue = Number(value);
 
   if (!Number.isFinite(numericValue)) {
-    return `$${value}`;
+    return `৳${value}`;
   }
 
-  return new Intl.NumberFormat("en-US", {
-    style: "currency",
-    currency: "USD",
+  return `৳${new Intl.NumberFormat("en-BD", {
     notation: numericValue >= 100000 ? "compact" : "standard",
     maximumFractionDigits: numericValue >= 100000 ? 1 : 0,
-  }).format(numericValue);
+  }).format(numericValue)}`;
 };
 
 const stripHtml = (value?: string) => {
@@ -710,6 +708,10 @@ export default function ShopDetails({ shopId }: { shopId: string }) {
               {activeHeroImage ? (
                 <img
                   src={activeHeroImage}
+                  onError={(event) => {
+                    event.currentTarget.onerror = null;
+                    event.currentTarget.src = "/product-placeholder.svg";
+                  }}
                   alt={shop.name || "Shop cover"}
                   className="h-full w-full object-cover object-top"
                 />
@@ -739,6 +741,10 @@ export default function ShopDetails({ shopId }: { shopId: string }) {
                       {image ? (
                         <img
                           src={image}
+                          onError={(event) => {
+                            event.currentTarget.onerror = null;
+                            event.currentTarget.src = "/product-placeholder.svg";
+                          }}
                           alt={`${shop.name || "Shop"} gallery ${index + 1}`}
                           className="h-full w-full object-cover object-top transition duration-200 group-hover:scale-105"
                         />
@@ -774,14 +780,14 @@ export default function ShopDetails({ shopId }: { shopId: string }) {
               <Link
                 href={PRODUCT_DETAILS_PATH}
                 onClick={() => saveSelectedProductDetails(firstProduct)}
-                className="mt-9 inline-flex h-12 items-center rounded-xl bg-white px-6 text-sm font-bold text-[#0b0f19] shadow-[0_12px_34px_rgba(0,0,0,0.18)] transition hover:-translate-y-0.5 hover:bg-blue-50"
+                className="mt-9 inline-flex h-12 items-center rounded-xl bg-amber-400 px-6 text-sm font-extrabold text-slate-950 shadow-[0_12px_34px_rgba(0,0,0,0.18)] transition hover:-translate-y-0.5 hover:bg-amber-300 hover:shadow-lg focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-amber-300/40"
               >
                 {buyNowLabel}
               </Link>
             ) : (
               <a
                 href="#shop-products"
-                className="mt-9 inline-flex h-12 items-center rounded-xl bg-white px-6 text-sm font-bold text-[#0b0f19] shadow-[0_12px_34px_rgba(0,0,0,0.18)] transition hover:-translate-y-0.5 hover:bg-blue-50"
+                className="mt-9 inline-flex h-12 items-center rounded-xl bg-amber-400 px-6 text-sm font-extrabold text-slate-950 shadow-[0_12px_34px_rgba(0,0,0,0.18)] transition hover:-translate-y-0.5 hover:bg-amber-300 hover:shadow-lg focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-amber-300/40"
               >
                 Browse products
               </a>

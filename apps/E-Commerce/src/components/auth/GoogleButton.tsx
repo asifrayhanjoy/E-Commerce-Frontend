@@ -88,9 +88,13 @@ const GoogleButton = () => {
       );
       return response.data;
     },
-    onSuccess: () => {
+    onSuccess: (data) => {
       setErrorMessage("");
       setLoggedIn(true);
+      const signedInUser = (data as { user?: unknown } | undefined)?.user;
+      if (signedInUser) {
+        queryClient.setQueryData(["user"], signedInUser);
+      }
       void queryClient.invalidateQueries({ queryKey: ["user"] });
       router.push("/");
     },

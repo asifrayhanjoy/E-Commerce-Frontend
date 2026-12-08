@@ -85,6 +85,7 @@ const proxyApiRequest = async (
   const cookie = request.headers.get("cookie");
   const authorization = request.headers.get("authorization");
   const authRole = request.headers.get("x-auth-role");
+  const idempotencyKey = request.headers.get("idempotency-key");
   const abortController = new AbortController();
   const timeout = setTimeout(() => abortController.abort(), apiRequestTimeoutMs);
 
@@ -102,6 +103,10 @@ const proxyApiRequest = async (
 
   if (authRole) {
     requestHeaders.set("x-auth-role", authRole);
+  }
+
+  if (idempotencyKey) {
+    requestHeaders.set("Idempotency-Key", idempotencyKey);
   }
 
   try {

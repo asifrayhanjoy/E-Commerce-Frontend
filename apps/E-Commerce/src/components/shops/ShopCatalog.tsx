@@ -9,7 +9,11 @@ import {
   X,
 } from "lucide-react";
 import Link from "next/link";
-import { useMemo, useState } from "react";
+import { useRouter } from "next/navigation";
+import { useEffect, useMemo, useState } from "react";
+import CatalogLiveSearch, {
+  type CatalogSearchOption,
+} from "@/components/catalog/CatalogLiveSearch";
 import axiosInstance from "@/utils/axiosinstance";
 import {
   getShopAvatarImage,
@@ -223,8 +227,14 @@ export default function ShopCatalog({
 }: {
   initialSearch?: string;
 }) {
+  const router = useRouter();
   const [selectedCategories, setSelectedCategories] = useState<string[]>([]);
-  const searchQuery = initialSearch.trim().toLowerCase();
+  const [searchInput, setSearchInput] = useState(initialSearch);
+  const searchQuery = searchInput.trim().toLowerCase();
+
+  useEffect(() => {
+    setSearchInput(initialSearch);
+  }, [initialSearch]);
 
   const {
     data,
@@ -246,6 +256,21 @@ export default function ShopCatalog({
   const shops = Array.isArray(data?.shops)
     ? data.shops.filter(hasBackendShopData)
     : [];
+  const searchOptions = useMemo<CatalogSearchOption[]>(
+    () =>
+      shops.map((shop, index) => ({
+        id: getShopId(shop) || `${shop.name}-${index}`,
+        title: shop.name || "Untitled shop",
+        subtitle: shop.category || shop.address || "Independent seller",
+        searchText: getShopText(shop),
+        imageUrl: getShopCoverImage(shop) || getShopAvatarImage(shop),
+        onSelect: () => {
+          const shopId = getShopId(shop);
+          if (shopId) router.push(`/shop/${encodeURIComponent(shopId)}`);
+        },
+      })),
+    [router, shops]
+  );
   const categoryOptions = useMemo(
     () =>
       Array.from(
@@ -299,6 +324,14 @@ export default function ShopCatalog({
             </>
           )}
         </div>
+
+        <CatalogLiveSearch
+          label="Shops"
+          placeholder="Search shops..."
+          value={searchInput}
+          options={searchOptions}
+          onChange={setSearchInput}
+        />
 
         <div className="grid gap-7 lg:grid-cols-[280px_minmax(0,1fr)]">
           <aside className="h-fit rounded-[24px] border border-slate-200/80 bg-white p-6 shadow-[0_16px_40px_-32px_rgba(15,23,42,0.5)] lg:sticky lg:top-32">

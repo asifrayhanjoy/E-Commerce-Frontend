@@ -132,7 +132,7 @@ const columns = useMemo<ColumnDef<Product>[]>(
   accessorKey: "sale_price",
   header: "Price",
   cell: ({ row }) => (
-    <span>${row.original.sale_price ?? 0}</span>
+    <span>৳{row.original.sale_price ?? 0}</span>
   ),
 },
 
@@ -174,7 +174,7 @@ const columns = useMemo<ColumnDef<Product>[]>(
       </Link>
 
       <Link
-        href={`/product/edit/${row.original.id}`}
+        href={`/dashboard/create-product?productId=${encodeURIComponent(row.original.id)}`}
         className="text-yellow-400 hover:text-yellow-300 transition"
         title="Edit product"
       >

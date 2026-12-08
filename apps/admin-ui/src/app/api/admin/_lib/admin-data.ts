@@ -499,7 +499,9 @@ const includesSearch = (row: AnyRecord, search: string, keys: string[]) => {
 };
 
 const byId = (rows: AnyRecord[]) =>
-  new Map(rows.map((row) => [getId(row), row]).filter(([id]) => Boolean(id)));
+  new Map<unknown, AnyRecord>(
+    rows.map((row) => [getId(row), row] as const).filter(([id]) => Boolean(id))
+  );
 
 const uniqueRows = <T extends AnyRecord>(rows: T[]) => {
   const seen = new Set<string>();
@@ -1162,7 +1164,7 @@ export const getDatabaseCustomization = async () => {
 
   return (
     mappedConfigs.find(
-      (customization) => customization.logoUrl || customization.bannerUrl
+      (customization: ReturnType<typeof mapCustomization>) => customization.logoUrl || customization.bannerUrl
     ) ??
     mappedConfigs[0] ??
     mapCustomization(defaultCustomization)
@@ -1214,7 +1216,7 @@ export const updateDatabaseCustomization = async (body: AnyRecord) => {
       categoryToDelete;
 
     categories = categories.filter(
-      (category) =>
+      (category: string) =>
         category.toLowerCase() !== categoryToDelete.toLowerCase()
     );
     delete subCategories[groupKey];
@@ -1676,7 +1678,7 @@ export const getDatabaseDashboard = async () => {
     };
   });
 
-  mappedOrders.forEach((order) => {
+  mappedOrders.forEach((order: ReturnType<typeof mapOrder>) => {
     const date = getDateValue(order.createdAt);
     if (!date) return;
 
@@ -1715,6 +1717,12 @@ export const getDatabaseDashboard = async () => {
     count: 0,
   };
 
+  const distributionByCountry: Record<string, number> = {};
+  mappedSellers.forEach((seller) => {
+    const country = seller.country || "Global";
+    distributionByCountry[country] = (distributionByCountry[country] || 0) + 1;
+  });
+
   return {
     stats: {
       totalUsers: users.length,
@@ -1723,15 +1731,15 @@ export const getDatabaseDashboard = async () => {
       totalEvents: eventRecords.length,
       totalOrders: orders.length,
       totalRevenue: mappedOrders.reduce(
-        (sum, order) => sum + (Number(order.totalValue) || 0),
+        (sum: number, order: ReturnType<typeof mapOrder>) => sum + (Number(order.totalValue) || 0),
         0
       ),
-      successfulOrders: mappedOrders.filter((order) =>
+      successfulOrders: mappedOrders.filter((order: ReturnType<typeof mapOrder>) =>
         ["paid", "delivered", "completed", "success"].includes(
           order.status.toLowerCase()
         )
       ).length,
-      pendingOrders: mappedOrders.filter((order) =>
+      pendingOrders: mappedOrders.filter((order: ReturnType<typeof mapOrder>) =>
         order.status.toLowerCase().includes("pending")
       ).length,
     },
@@ -1754,7 +1762,7 @@ export const getDatabaseDashboard = async () => {
             sellers,
           }))
         : [{ country: "Global", sellers: 0 }],
-    recentOrders: mappedOrders.slice(0, 6).map((order) => ({
+    recentOrders: mappedOrders.slice(0, 6).map((order: ReturnType<typeof mapOrder>) => ({
       id: order.orderId,
       customer: order.customer,
       amount: order.total,

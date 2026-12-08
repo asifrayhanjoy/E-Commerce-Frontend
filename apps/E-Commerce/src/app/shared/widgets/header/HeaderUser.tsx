@@ -34,9 +34,9 @@ export default function HeaderUser() {
   const { user, isLoading } = useUser();
   const [failedAvatarUrl, setFailedAvatarUrl] = useState("");
   const { data: siteCustomization = emptySiteCustomization } = useQuery({
-    queryKey: ["site-customization", "admin-images-v3"],
+    queryKey: ["site-customization"],
     queryFn: fetchSiteCustomization,
-    staleTime: 0,
+    staleTime: 1000 * 60 * 5,
   });
   const accountAvatarUrl = getUserAvatarUrl(user);
   const userAvatarUrl =
@@ -73,7 +73,7 @@ export default function HeaderUser() {
             </Link>
             <Link href="/profile" className="hidden leading-tight sm:block">
               <span className="block text-[11px] font-semibold uppercase tracking-[0.12em] text-slate-400">
-                Welcome back
+                Welcome,
               </span>
               <span className="mt-1 block max-w-28 truncate text-sm font-bold text-slate-100 transition-colors hover:text-sky-300">
                 {user?.name || "My account"}
@@ -83,13 +83,13 @@ export default function HeaderUser() {
         ) : (
           <>
             <Link
-              href="/login"
+              href="/?auth=login"
               aria-label="Sign in"
               className="grid size-10 shrink-0 place-items-center rounded-full border border-white/10 bg-[#111827] text-slate-300 shadow-sm transition duration-200 hover:-translate-y-0.5 hover:border-sky-300/50 hover:text-sky-300 hover:shadow-md"
             >
               <ProfileIcon size={22} color="currentColor" />
             </Link>
-            <Link href="/login" className="hidden leading-tight sm:block">
+            <Link href="/?auth=login" className="hidden leading-tight sm:block">
               <span className="block text-[11px] font-semibold uppercase tracking-[0.12em] text-slate-400">
                 Welcome
               </span>

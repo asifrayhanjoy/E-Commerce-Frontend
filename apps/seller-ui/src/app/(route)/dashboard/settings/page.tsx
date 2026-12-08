@@ -12,6 +12,7 @@ import {
   Globe2,
   Save,
   Shield,
+  Store,
   Trash2,
   X,
 } from "lucide-react";
@@ -27,9 +28,16 @@ type SellerSettings = {
     app: boolean;
   };
   customDomains: string[];
+  shopTopBanner?: {
+    active: boolean;
+    imageUrl: string;
+    headline: string;
+    badge: string;
+    ctaLink: string;
+  };
 };
 
-type ActiveTab = "general" | "domains";
+type ActiveTab = "general" | "domains" | "banner";
 type ActiveDialog = "threshold" | "notifications" | "delete" | null;
 
 const defaultSettings: SellerSettings = {
@@ -77,6 +85,13 @@ function SettingsPage() {
   });
   const [domainInput, setDomainInput] = useState("");
   const [deleteConfirmation, setDeleteConfirmation] = useState("");
+  const [shopBanner, setShopBanner] = useState({
+    active: false,
+    imageUrl: "",
+    headline: "",
+    badge: "",
+    ctaLink: "",
+  });
 
   const {
     data: settings = defaultSettings,
@@ -108,11 +123,22 @@ function SettingsPage() {
     setThreshold(String(settings.lowStockAlertThreshold));
     setNotifications(settings.notificationPreferences);
     setDomainInput(settings.customDomains.join(", "));
-  }, [settings]);
+    const shop = (seller as any)?.shop;
+    if (shop) {
+      setShopBanner({
+        active: shop.topBannerActive === true,
+        imageUrl: shop.topBannerImageUrl || "",
+        headline: shop.topBannerHeadline || "",
+        badge: shop.topBannerBadge || "",
+        ctaLink: shop.topBannerCtaLink || "",
+      });
+    }
+  }, [settings, seller]);
 
   const tabs = [
     { id: "general" as const, label: "General" },
     { id: "domains" as const, label: "Custom Domains" },
+    { id: "banner" as const, label: "Shop Banner" },
   ];
   const shopName = seller?.shop?.name || "";
   const isDeleteConfirmationValid =
@@ -141,6 +167,12 @@ function SettingsPage() {
   const saveDomains = () => {
     updateSettingsMutation.mutate({
       customDomains: domainList,
+    });
+  };
+
+  const saveShopBanner = () => {
+    updateSettingsMutation.mutate({
+      shopTopBanner: shopBanner,
     });
   };
 
@@ -218,6 +250,69 @@ function SettingsPage() {
             />
           </div>
         </div>
+      )}
+
+      {activeTab === "banner" && (
+        <SettingsPanel
+          icon={<Store size={24} className="text-blue-400" />}
+          title="Shop Top Promotional Banner"
+          description="This banner replaces the global banner on your shop and product views."
+        >
+          <div className="mt-6 grid gap-4">
+            <label className="flex items-center gap-3 text-sm font-semibold">
+              <input
+                type="checkbox"
+                checked={shopBanner.active}
+                onChange={(event) =>
+                  setShopBanner({ ...shopBanner, active: event.target.checked })
+                }
+                className="size-4 accent-blue-500"
+              />
+              Active
+            </label>
+            <input
+              value={shopBanner.imageUrl}
+              onChange={(event) =>
+                setShopBanner({ ...shopBanner, imageUrl: event.target.value })
+              }
+              placeholder="Banner image URL"
+              className="h-12 rounded-md border border-gray-700 bg-[#080d19] px-3 text-sm outline-none focus:border-blue-500"
+            />
+            <input
+              value={shopBanner.headline}
+              onChange={(event) =>
+                setShopBanner({ ...shopBanner, headline: event.target.value })
+              }
+              placeholder="Banner headline"
+              className="h-12 rounded-md border border-gray-700 bg-[#080d19] px-3 text-sm outline-none focus:border-blue-500"
+            />
+            <input
+              value={shopBanner.badge}
+              onChange={(event) =>
+                setShopBanner({ ...shopBanner, badge: event.target.value })
+              }
+              placeholder="Offer badge"
+              className="h-12 rounded-md border border-gray-700 bg-[#080d19] px-3 text-sm outline-none focus:border-blue-500"
+            />
+            <input
+              value={shopBanner.ctaLink}
+              onChange={(event) =>
+                setShopBanner({ ...shopBanner, ctaLink: event.target.value })
+              }
+              placeholder="CTA link"
+              className="h-12 rounded-md border border-gray-700 bg-[#080d19] px-3 text-sm outline-none focus:border-blue-500"
+            />
+            <button
+              type="button"
+              onClick={saveShopBanner}
+              disabled={updateSettingsMutation.isPending}
+              className="mt-2 inline-flex h-12 items-center justify-center gap-2 rounded-md bg-blue-600 px-5 text-sm font-semibold hover:bg-blue-500 disabled:bg-gray-700"
+            >
+              <Save size={18} />
+              {updateSettingsMutation.isPending ? "Saving..." : "Save Shop Banner"}
+            </button>
+          </div>
+        </SettingsPanel>
       )}
 
       {activeTab === "domains" && (

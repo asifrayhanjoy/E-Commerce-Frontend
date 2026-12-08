@@ -1,7 +1,7 @@
 import { isProtected } from "@/store/isProtected";
 import { useAuthStore } from "@/store/useAuthStor";
 import axiosInstance from "@/utils/axiosinstance";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect } from "react";
 
 // fetch user data from API
@@ -12,6 +12,7 @@ const fetchUser = async () => {
 
 const useUser = () => {
   const { setLoggedIn } = useAuthStore();
+  const queryClient = useQueryClient();
   const { data: user, isError, isLoading } = useQuery({
     queryKey: ["user"],
     queryFn: fetchUser,
@@ -25,8 +26,18 @@ const useUser = () => {
     }
   }, [user, isError, isLoading, setLoggedIn]);
 
+  useEffect(() => {
+    const handleSessionExpired = () => {
+      queryClient.setQueryData(["user"], null);
+      setLoggedIn(false);
+    };
+    window.addEventListener("auth:session-expired", handleSessionExpired);
+    return () =>
+      window.removeEventListener("auth:session-expired", handleSessionExpired);
+  }, [queryClient, setLoggedIn]);
+
   return {
-    user: user as any,
+    user: isError ? undefined : (user as any),
     isLoading,
   };
 };

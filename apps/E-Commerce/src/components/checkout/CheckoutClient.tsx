@@ -107,6 +107,7 @@ const getMaskedPaymentIdentifier = (
 export default function CheckoutClient() {
   const searchParams = useSearchParams();
   const selectedAddressId = searchParams.get("address") || "";
+  const requestedMethod = searchParams.get("method") || "";
   const couponCode = searchParams.get("coupon") || "";
   const { cartItems, isReady: isCartReady } = useCart();
   const { user, isLoading: isUserLoading } = useUser();
@@ -120,30 +121,71 @@ export default function CheckoutClient() {
   const [errorMessage, setErrorMessage] = useState("");
   const [demoResult, setDemoResult] = useState<DemoPaymentResult | null>(null);
   const requestVersion = useRef(0);
+  const checkoutAttemptRef = useRef<{ signature: string; key: string } | null>(
+    null
+  );
 
   const cartPayload = useMemo(
     () =>
       cartItems.map(({ product, quantity }) => ({
         id: product.id || product._id || product.productId || "",
         quantity,
+        selectedOptions: {
+          pricingPlanName: product.pricingPlanName,
+          size: product.selectedSize,
+        },
       })),
     [cartItems]
   );
 
+  const getCheckoutIdempotencyKey = useCallback(
+    (method: CheckoutGateway, forceNewKey = false) => {
+      const signature = JSON.stringify({
+        cart: cartPayload,
+        couponCode,
+        selectedAddressId,
+        method,
+      });
+      let attempt = checkoutAttemptRef.current;
+
+      if (forceNewKey || !attempt || attempt.signature !== signature) {
+        const cryptoApi = globalThis.crypto;
+        const key =
+          typeof cryptoApi?.randomUUID === "function"
+            ? cryptoApi.randomUUID()
+            : `checkout-${Date.now().toString(36)}-${Math.random()
+                .toString(36)
+                .slice(2)}-${Math.random().toString(36).slice(2)}`;
+        attempt = { signature, key };
+        checkoutAttemptRef.current = attempt;
+      }
+
+      return attempt.key;
+    },
+    [cartPayload, couponCode, selectedAddressId]
+  );
+
   const prepareCheckout = useCallback(
-    async (method: CheckoutGateway) => {
+    async (method: CheckoutGateway, forceNewKey = false) => {
       const currentVersion = ++requestVersion.current;
+      const idempotencyKey = getCheckoutIdempotencyKey(method, forceNewKey);
       setPrepared(null);
       setErrorMessage("");
       setIsPreparing(true);
 
       try {
-        const response = await axios.post("/api/v1/payments/prepare-checkout", {
-          paymentMethod: method,
-          cart: cartPayload,
-          couponCode: couponCode || undefined,
-          selectedAddressId: selectedAddressId || undefined,
-        });
+        const response = await axios.post(
+          "/api/v1/payments/prepare-checkout",
+          {
+            paymentMethod: method,
+            cart: cartPayload,
+            couponCode: couponCode || undefined,
+            selectedAddressId: selectedAddressId || undefined,
+          },
+          {
+            headers: { "Idempotency-Key": idempotencyKey },
+          }
+        );
         if (currentVersion !== requestVersion.current) return;
         setPrepared(response.data as PreparedCheckout);
       } catch (error) {
@@ -155,7 +197,7 @@ export default function CheckoutClient() {
         }
       }
     },
-    [cartPayload, couponCode, selectedAddressId]
+    [cartPayload, couponCode, getCheckoutIdempotencyKey, selectedAddressId]
   );
 
   useEffect(() => {
@@ -176,6 +218,7 @@ export default function CheckoutClient() {
           return;
         }
         const defaultMethod =
+          enabledMethods.find((method) => method.id === requestedMethod) ||
           enabledMethods.find((method) => method.id === "STRIPE_CARD") ||
           enabledMethods[0];
         setActiveMethod(defaultMethod.id);
@@ -192,7 +235,7 @@ export default function CheckoutClient() {
     return () => {
       active = false;
     };
-  }, [isCartReady, isUserLoading, userId]);
+  }, [isCartReady, isUserLoading, requestedMethod, userId]);
 
   useEffect(() => {
     if (
@@ -258,11 +301,21 @@ export default function CheckoutClient() {
         "Demo Mode is enabled, but the server could not confirm or record this attempt. No charge or paid-order confirmation was received.",
     };
     try {
-      const response = await axios.post("/api/v1/payments/execute", {
-        checkoutSessionId: prepared.checkoutSessionId,
-        paymentMethod: activeMethod,
-        paymentDetails,
-      });
+      const response = await axios.post(
+        "/api/v1/payments/execute",
+        {
+          checkoutSessionId: prepared.checkoutSessionId,
+          paymentMethod: activeMethod,
+          paymentDetails,
+        },
+        {
+          headers: {
+            "Idempotency-Key": getCheckoutIdempotencyKey(
+              prepared.paymentMethod
+            ),
+          },
+        }
+      );
       const result = response.data as DemoPaymentResult;
       if (result?.code === "DEMO_MODE_FINAL_CHARGE_LOCKED") {
         setDemoResult({ ...result, serverConfirmed: true });
@@ -279,7 +332,7 @@ export default function CheckoutClient() {
         } else if (error.response?.status === 409 || error.response?.status === 410) {
           setPrepared(null);
           setErrorMessage("Checkout details changed or expired. Revalidating prices and stock…");
-          if (activeMethod) void prepareCheckout(activeMethod);
+          if (activeMethod) void prepareCheckout(activeMethod, true);
         } else if (
           isDemoPaymentLocked &&
           (!error.response || error.response.status >= 500)
@@ -348,7 +401,7 @@ export default function CheckoutClient() {
 
   const selectedMethod = methods.find((method) => method.id === activeMethod);
   const methodTitle = selectedMethod?.name || activeMethod;
-  const currency = prepared?.currency || selectedMethod?.currency || "USD";
+  const currency = prepared?.currency || selectedMethod?.currency || "BDT";
 
   return (
     <main className="min-h-screen bg-[radial-gradient(ellipse_at_10%_0%,#10233c_0%,transparent_32%),#070b14] px-4 py-7 text-slate-950 sm:px-6 lg:px-8 lg:py-10">
@@ -469,7 +522,9 @@ export default function CheckoutClient() {
                     <button
                       type="button"
                       disabled={!activeMethod || methods.length === 0}
-                      onClick={() => activeMethod && void prepareCheckout(activeMethod)}
+                      onClick={() =>
+                        activeMethod && void prepareCheckout(activeMethod, true)
+                      }
                       className="mt-4 rounded-xl bg-slate-950 px-5 py-3 text-xs font-bold text-white disabled:opacity-50"
                     >
                       Retry secure verification
@@ -542,12 +597,10 @@ export default function CheckoutClient() {
               <div className="flex items-center justify-between gap-4 text-sm">
                 <span className="font-medium text-slate-300">Verified total</span>
                 <span className="text-lg font-black">
-                  {new Intl.NumberFormat(demoResult.currency === "BDT" ? "en-BD" : "en-US", {
-                    style: "currency",
-                    currency: demoResult.currency,
+                  {`৳${new Intl.NumberFormat("en-BD", {
                     minimumFractionDigits: 2,
                     maximumFractionDigits: 2,
-                  }).format(demoResult.totalAmount)}
+                  }).format(demoResult.totalAmount)}`}
                 </span>
               </div>
               <div className="mt-3 flex items-center justify-between gap-4 border-t border-white/10 pt-3 text-xs">

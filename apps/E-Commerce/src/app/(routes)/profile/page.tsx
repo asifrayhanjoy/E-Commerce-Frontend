@@ -4,6 +4,7 @@ import QuickActionCard from "@/contexts/QuickActionCard";
 import CustomerInboxPage from "@/app/inbox/page";
 import useUser from "@/hooks/use.User";
 import axiosInstance from "@/utils/axiosinstance";
+import { useAuthStore } from "@/store/useAuthStor";
 import { getImageUrl } from "@/utils/shopImages";
 import axios from "axios";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -136,10 +137,9 @@ const getErrorMessage = (error: any) =>
   "Something went wrong. Please try again.";
 
 const formatCurrency = (value?: number) =>
-  new Intl.NumberFormat("en-US", {
-    style: "currency",
-    currency: "USD",
-  }).format(Number(value || 0));
+  `৳${new Intl.NumberFormat("en-BD", {
+    maximumFractionDigits: 2,
+  }).format(Number(value || 0))}`;
 
 const formatOrderDate = (value?: string) => {
   if (!value) {
@@ -357,11 +357,13 @@ function ProfilePageContent() {
 
   const logOutHandler = async () => {
     await axiosInstance.get("/api/logout-user").then(() => {
+      useAuthStore.getState().setLoggedIn(false);
+      queryClient.setQueryData(["user"], null);
       queryClient.invalidateQueries({
         queryKey: ["user"],
       });
 
-      router.push("/login");
+      router.push("/");
     });
   };
 
@@ -624,7 +626,7 @@ function ProfilePageContent() {
                           Status
                         </th>
                         <th className="w-[20%] px-3 pb-4 text-[15px] font-bold text-gray-700">
-                          Total ($)
+                          Total (৳)
                         </th>
                         <th className="w-[20%] px-3 pb-4 text-[15px] font-bold text-gray-700">
                           Date
@@ -687,7 +689,7 @@ function ProfilePageContent() {
                               </td>
                               <td className="px-3 py-4 text-sm font-semibold text-gray-700">
                                 {formatCurrency(order.totalAmount).replace(
-                                  "$",
+                                  "৳",
                                   ""
                                 )}
                               </td>

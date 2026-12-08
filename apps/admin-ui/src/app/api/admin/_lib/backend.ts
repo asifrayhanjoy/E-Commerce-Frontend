@@ -30,6 +30,7 @@ export const getAdminBackendBases = () =>
     normalizeApiV1Base(process.env.NEXT_PUBLIC_API_URL),
     normalizeApiV1Base(process.env.NEXT_PUBLIC_SERVER_URI),
     normalizeApiV1Base(process.env.API_GATEWAY_URL),
+    normalizeApiV1Base(process.env.ADMIN_SERVICE_URL),
     ...(isProduction
       ? []
       : ["http://localhost:8383/api/v1", "http://localhost:8080/api/v1"]),

@@ -3,7 +3,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import axios, { AxiosError } from "axios";
 import Link from "next/link";
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { ChangeEvent, FormEvent } from "react";
 
 type Customization = {
@@ -11,6 +11,17 @@ type Customization = {
   subCategories: Record<string, string[]>;
   logoUrl: string;
   bannerUrl: string;
+  topBannerImageUrl?: string;
+  topBannerHeadline?: string;
+  topBannerBadge?: string;
+  topBannerCtaLink?: string;
+  topBannerActive?: boolean;
+  welcomePopupTitle?: string;
+  welcomePopupOfferBadge?: string;
+  welcomePopupImageUrl?: string;
+  welcomePopupCtaLink?: string;
+  welcomePopupActive?: boolean;
+  showcaseImages?: string[];
 };
 
 type CustomizationResponse = {
@@ -30,6 +41,17 @@ type UpdatePayload = {
   };
   logoUrl?: string;
   bannerUrl?: string;
+  topBannerImageUrl?: string;
+  topBannerHeadline?: string;
+  topBannerBadge?: string;
+  topBannerCtaLink?: string;
+  topBannerActive?: boolean;
+  welcomePopupTitle?: string;
+  welcomePopupOfferBadge?: string;
+  welcomePopupImageUrl?: string;
+  welcomePopupCtaLink?: string;
+  welcomePopupActive?: boolean;
+  showcaseImages?: string[];
 };
 
 type UploadPreview = {
@@ -42,6 +64,8 @@ const emptyCustomization: Customization = {
   subCategories: {},
   logoUrl: "",
   bannerUrl: "",
+  topBannerActive: false,
+  welcomePopupActive: true,
 };
 
 const fetchCustomization = async () => {
@@ -176,6 +200,19 @@ const CustomizationPage = () => {
   const [logoPreview, setLogoPreview] = useState<UploadPreview | null>(null);
   const [bannerPreview, setBannerPreview] = useState<UploadPreview | null>(null);
   const [serverError, setServerError] = useState<string | null>(null);
+  const [promotionDraft, setPromotionDraft] = useState({
+    topBannerImageUrl: "",
+    topBannerHeadline: "",
+    topBannerBadge: "",
+    topBannerCtaLink: "",
+    topBannerActive: false,
+    welcomePopupTitle: "",
+    welcomePopupOfferBadge: "",
+    welcomePopupImageUrl: "",
+    welcomePopupCtaLink: "",
+    welcomePopupActive: true,
+    showcaseImages: ["", "", ""],
+  });
   const [paymentSettings, setPaymentSettings] = useState({
     stripeEnabled: true,
     bkashEnabled: true,
@@ -189,6 +226,24 @@ const CustomizationPage = () => {
     queryFn: fetchCustomization,
   });
   const customization = data || emptyCustomization;
+  useEffect(() => {
+    setPromotionDraft({
+      topBannerImageUrl: customization.topBannerImageUrl || "",
+      topBannerHeadline: customization.topBannerHeadline || "",
+      topBannerBadge: customization.topBannerBadge || "",
+      topBannerCtaLink: customization.topBannerCtaLink || "",
+      topBannerActive: customization.topBannerActive === true,
+      welcomePopupTitle: customization.welcomePopupTitle || "",
+      welcomePopupOfferBadge: customization.welcomePopupOfferBadge || "",
+      welcomePopupImageUrl: customization.welcomePopupImageUrl || "",
+      welcomePopupCtaLink: customization.welcomePopupCtaLink || "",
+      welcomePopupActive: customization.welcomePopupActive !== false,
+      showcaseImages:
+        Array.isArray(customization.showcaseImages)
+          ? [...customization.showcaseImages, "", "", ""].slice(0, 3)
+          : ["", "", ""],
+    });
+  }, [customization]);
   useQuery({
     queryKey: ["admin-payment-settings"],
     queryFn: async () => {
@@ -310,6 +365,11 @@ const CustomizationPage = () => {
 
     setServerError(null);
     updateMutation.mutate({ bannerUrl: bannerPreview.dataUrl });
+  };
+
+  const savePromotions = () => {
+    setServerError(null);
+    updateMutation.mutate(promotionDraft);
   };
 
   return (
@@ -617,6 +677,68 @@ const CustomizationPage = () => {
                   Save
                 </button>
               </div>
+            </div>
+          </section>
+          <section className="rounded-md border border-[#121a2d] bg-[#070b14] p-5">
+            <h2 className="text-[18px] font-semibold text-[#f2f4f8]">Homepage 3-Image Showcase</h2>
+            <p className="mt-1 text-[12px] text-[#9098aa]">
+              Add exactly three image URLs. The storefront rotates each image for 5 seconds.
+            </p>
+            <div className="mt-4 grid gap-3">
+              {promotionDraft.showcaseImages.map((url, index) => (
+                <label key={index} className="grid gap-1.5">
+                  <span className="text-[12px] font-semibold text-[#c7ccd8]">
+                    Showcase image {index + 1}
+                  </span>
+                  <input
+                    value={url}
+                    onChange={(event) => {
+                      const showcaseImages = [...promotionDraft.showcaseImages];
+                      showcaseImages[index] = event.target.value;
+                      setPromotionDraft({ ...promotionDraft, showcaseImages });
+                    }}
+                    placeholder={`https://.../showcase-${index + 1}.jpg`}
+                    className="h-10 rounded-md border border-[#1c2640] bg-[#080d19] px-3 text-[13px] text-white outline-none focus:border-[#2457df]"
+                  />
+                </label>
+              ))}
+            </div>
+          </section>
+          <section className="rounded-md border border-[#121a2d] bg-[#070b14] p-5">
+            <h2 className="text-[18px] font-semibold text-[#f2f4f8]">Global Top Banner</h2>
+            <div className="mt-4 grid gap-3">
+              <label className="flex items-center gap-2 text-[13px] text-[#c7ccd8]">
+                <input type="checkbox" checked={promotionDraft.topBannerActive} onChange={(event) => setPromotionDraft({ ...promotionDraft, topBannerActive: event.target.checked })} className="accent-[#2457df]" />
+                Active
+              </label>
+              {([
+                ["topBannerImageUrl", "Image URL"],
+                ["topBannerHeadline", "Headline"],
+                ["topBannerBadge", "Offer badge"],
+                ["topBannerCtaLink", "CTA link"],
+              ] as const).map(([key, label]) => (
+                <input key={key} value={promotionDraft[key]} onChange={(event) => setPromotionDraft({ ...promotionDraft, [key]: event.target.value })} placeholder={label} className="h-10 rounded-md border border-[#1c2640] bg-[#080d19] px-3 text-[13px] text-white outline-none focus:border-[#2457df]" />
+              ))}
+            </div>
+          </section>
+          <section className="rounded-md border border-[#121a2d] bg-[#070b14] p-5">
+            <h2 className="text-[18px] font-semibold text-[#f2f4f8]">Welcome Promotion Popup</h2>
+            <div className="mt-4 grid gap-3">
+              <label className="flex items-center gap-2 text-[13px] text-[#c7ccd8]">
+                <input type="checkbox" checked={promotionDraft.welcomePopupActive} onChange={(event) => setPromotionDraft({ ...promotionDraft, welcomePopupActive: event.target.checked })} className="accent-[#2457df]" />
+                Active
+              </label>
+              {([
+                ["welcomePopupTitle", "Popup title"],
+                ["welcomePopupOfferBadge", "Offer badge"],
+                ["welcomePopupImageUrl", "Image URL"],
+                ["welcomePopupCtaLink", "CTA link"],
+              ] as const).map(([key, label]) => (
+                <input key={key} value={promotionDraft[key]} onChange={(event) => setPromotionDraft({ ...promotionDraft, [key]: event.target.value })} placeholder={label} className="h-10 rounded-md border border-[#1c2640] bg-[#080d19] px-3 text-[13px] text-white outline-none focus:border-[#2457df]" />
+              ))}
+              <button type="button" onClick={savePromotions} disabled={updateMutation.isPending} className="h-10 rounded-md bg-[#2457df] text-[13px] font-semibold text-white transition hover:bg-[#3266ee] disabled:opacity-50">
+                Save Promotions
+              </button>
             </div>
           </section>
         </aside>

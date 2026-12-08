@@ -11,22 +11,47 @@ import SizeSelector from "@/app/package/components/size-selector";
   import axiosInstance from "@/utils/axiosInstance";
   import { useQuery } from "@tanstack/react-query";
   import { ChevronRight, WandSparkles, X } from "lucide-react";
-  import React, { useRef, useState } from "react";
-  import { useRouter } from "next/navigation";
-  import { useForm, Controller } from "react-hook-form";
+  import React, { Suspense, useEffect, useRef, useState } from "react";
+  import { useRouter, useSearchParams } from "next/navigation";
+  import { useForm, Controller, useFieldArray } from "react-hook-form";
 import toast from "react-hot-toast";
+
+  type ProductFeature = { title: string; description: string };
+  type PricingPlan = {
+    name: string;
+    durationOrSpec: string;
+    price: number | string;
+    regularPrice: number | string;
+    inStock: boolean;
+  };
+  type ProductStep = {
+    stepNumber: number | string;
+    title: string;
+    description: string;
+  };
+  type ProductFaq = { question: string; answer: string };
 
   type ProductFormData = {
     title: string;
     shortDescription: string;
     tags: string;
     warranty: string;
+    highlights: string;
+    whatYouGet: ProductFeature[];
+    pricingPlans: PricingPlan[];
+    howItWorks: ProductStep[];
+    suitableFor: string;
+    notSuitableFor: string;
+    faqs: ProductFaq[];
+    returnPolicy: string;
+    deliveryOptions: string;
     slug: string;
     brand?: string;
     cash_on_delivery?: string;
     colors: string[];
     images: (string | null | UploadedImage)[];
-    custom_specifications: string;
+    sizes: string[];
+    custom_specifications: { name: string; value: string }[];
     detailed_description?: string;
     // optional fields used in the form
     category?: string;
@@ -344,22 +369,40 @@ import toast from "react-hot-toast";
   };
 
   const Page = () => {
-    const { register, control, setValue, handleSubmit, formState: { errors }, watch } = useForm<ProductFormData>({
+    const { register, control, setValue, handleSubmit, reset, formState: { errors }, watch } = useForm<ProductFormData>({
       defaultValues: {
         cash_on_delivery: "yes",
         colors: [],
-        images: [null],
-        custom_specifications: "",
+        sizes: [],
+        images: Array(5).fill(null),
+        custom_specifications: [],
+        highlights: "",
+        whatYouGet: [],
+        pricingPlans: [],
+        howItWorks: [],
+        suitableFor: "",
+        notSuitableFor: "",
+        faqs: [],
+        returnPolicy: "",
+        deliveryOptions: "",
         category: "",
         subCategory: "",
         regular_price: "",
       },
     });
+    const whatYouGetFields = useFieldArray({ control, name: "whatYouGet" });
+    const pricingPlanFields = useFieldArray({ control, name: "pricingPlans" });
+    const howItWorksFields = useFieldArray({ control, name: "howItWorks" });
+    const faqFields = useFieldArray({ control, name: "faqs" });
 
     const router = useRouter();
+    const searchParams = useSearchParams();
+    const editProductId = searchParams.get("productId") || "";
     const [isChanged, ] = useState(true);
     const [openImageModal, setOpenImageModal] = useState(false);
-    const [images, setImages] = useState<(string | null | UploadedImage)[]>([null]);
+    const [images, setImages] = useState<(string | null | UploadedImage)[]>(
+      Array(5).fill(null)
+    );
     const [selectedImage, setSelectedImage] = useState<string | null>(null);
     const [previewImage, setPreviewImage] = useState<string | null>(null);
     const [activeImageIndex, setActiveImageIndex] = useState<number | null>(null);
@@ -393,6 +436,122 @@ import toast from "react-hot-toast";
   },
 });
 
+  const { data: productToEdit, isLoading: isLoadingProduct } = useQuery({
+    queryKey: ["seller-product-edit", editProductId],
+    enabled: Boolean(editProductId),
+    queryFn: async () => {
+      const response = await axiosInstance.get(
+        `/api/v1/products/product-details?productId=${encodeURIComponent(editProductId)}`
+      );
+      return response.data?.product;
+    },
+    staleTime: 1000 * 60,
+  });
+
+  useEffect(() => {
+    if (!productToEdit) return;
+
+    const uploadedImages = (Array.isArray(productToEdit.images)
+      ? productToEdit.images
+      : [])
+      .map((image: any) => ({
+        fileId: String(image?.fileId || image?.file_id || ""),
+        file_url: String(image?.file_url || image?.url || ""),
+      }))
+      .filter((image: UploadedImage) => image.fileId && image.file_url)
+      .slice(0, 5);
+    const imageSlots: (UploadedImage | null)[] = Array.from(
+      { length: 5 },
+      (_, index) => uploadedImages[index] || null
+    );
+    const rawSpecifications = productToEdit.custom_specifications;
+    const specifications = Array.isArray(rawSpecifications)
+      ? rawSpecifications
+      : rawSpecifications && typeof rawSpecifications === "object"
+        ? Object.entries(rawSpecifications).map(([name, value]) => ({
+            name,
+            value: String(value ?? ""),
+          }))
+        : [];
+    const colors = Array.isArray(productToEdit.colors)
+      ? productToEdit.colors
+      : typeof productToEdit.colors === "string"
+        ? productToEdit.colors.split(",").map((color: string) => color.trim()).filter(Boolean)
+        : [];
+
+    reset({
+      title: productToEdit.title || "",
+      shortDescription:
+        productToEdit.shortDescription || productToEdit.short_description || "",
+      tags: Array.isArray(productToEdit.tags)
+        ? productToEdit.tags.join(",")
+        : productToEdit.tags || "",
+      warranty: productToEdit.warranty || "",
+      highlights: Array.isArray(productToEdit.highlights)
+        ? productToEdit.highlights.join("\n")
+        : "",
+      whatYouGet: Array.isArray(productToEdit.whatYouGet)
+        ? productToEdit.whatYouGet.map((item: any) => ({
+            title: String(item?.title || ""),
+            description: String(item?.description || ""),
+          }))
+        : [],
+      pricingPlans: Array.isArray(productToEdit.pricingPlans)
+        ? productToEdit.pricingPlans.map((plan: any) => ({
+            name: String(plan?.name || ""),
+            durationOrSpec: String(plan?.durationOrSpec || ""),
+            price: plan?.price ?? "",
+            regularPrice: plan?.regularPrice ?? "",
+            inStock: plan?.inStock !== false,
+          }))
+        : [],
+      howItWorks: Array.isArray(productToEdit.howItWorks)
+        ? productToEdit.howItWorks.map((step: any, index: number) => ({
+            stepNumber: step?.stepNumber ?? index + 1,
+            title: String(step?.title || ""),
+            description: String(step?.description || ""),
+          }))
+        : [],
+      suitableFor: Array.isArray(productToEdit.suitableFor)
+        ? productToEdit.suitableFor.join("\n")
+        : "",
+      notSuitableFor: Array.isArray(productToEdit.notSuitableFor)
+        ? productToEdit.notSuitableFor.join("\n")
+        : "",
+      faqs: Array.isArray(productToEdit.faqs)
+        ? productToEdit.faqs.map((faq: any) => ({
+            question: String(faq?.question || ""),
+            answer: String(faq?.answer || ""),
+          }))
+        : [],
+      returnPolicy: productToEdit.returnPolicy || "",
+      deliveryOptions: Array.isArray(productToEdit.deliveryOptions)
+        ? productToEdit.deliveryOptions.join(", ")
+        : "",
+      slug: productToEdit.slug || "",
+      brand: productToEdit.brand || "",
+      cash_on_delivery:
+        productToEdit.cash_on_delivery || productToEdit.cashOnDelivery || "yes",
+      colors,
+      sizes: Array.isArray(productToEdit.sizes) ? productToEdit.sizes : [],
+      images: imageSlots,
+      custom_specifications: specifications,
+      detailed_description: productToEdit.detailed_description || "",
+      category: productToEdit.category || "",
+      subCategory: productToEdit.subCategory || "",
+      regular_price: productToEdit.regular_price ?? "",
+      sale_price: productToEdit.sale_price ?? "",
+      video_url: productToEdit.video_url || "",
+      discountCodes: Array.isArray(productToEdit.discount_codes)
+        ? productToEdit.discount_codes.map((code: any) =>
+            typeof code === "string" ? code : code?.id || code?._id
+          ).filter(Boolean)
+        : [],
+      stock: productToEdit.stock ?? 0,
+    });
+    setImages(imageSlots);
+  }, [productToEdit, reset]);
+
   const categories = data?.categories ?? [];
   const selectedCategory = watch("category");
   const subCategories = getSubCategories(data?.subCategories, selectedCategory);
@@ -404,20 +563,71 @@ import toast from "react-hot-toast";
     const payload = {
       ...data,
       images: data.images.filter(isUploadedImage),
+      cashOnDelivery: data.cash_on_delivery,
       short_description: data.shortDescription,
+      highlights: data.highlights
+        ? data.highlights.split("\n").map((item) => item.trim()).filter(Boolean)
+        : [],
+      whatYouGet: data.whatYouGet
+        .filter((item) => item.title.trim() && item.description.trim())
+        .map((item) => ({
+          title: item.title.trim(),
+          description: item.description.trim(),
+        })),
+      pricingPlans: data.pricingPlans
+        .filter((plan) => plan.name.trim() && plan.price !== "")
+        .map((plan) => ({
+          name: plan.name.trim(),
+          durationOrSpec: plan.durationOrSpec.trim(),
+          price: Number(plan.price),
+          regularPrice:
+            plan.regularPrice === "" ? null : Number(plan.regularPrice),
+          inStock: plan.inStock,
+        })),
+      howItWorks: data.howItWorks
+        .filter((step) => step.title.trim() && step.description.trim())
+        .map((step, index) => ({
+          stepNumber: Number(step.stepNumber) || index + 1,
+          title: step.title.trim(),
+          description: step.description.trim(),
+        })),
+      suitableFor: data.suitableFor
+        .split("\n")
+        .map((item) => item.trim())
+        .filter(Boolean),
+      notSuitableFor: data.notSuitableFor
+        .split("\n")
+        .map((item) => item.trim())
+        .filter(Boolean),
+      faqs: data.faqs
+        .filter((faq) => faq.question.trim() && faq.answer.trim())
+        .map((faq) => ({
+          question: faq.question.trim(),
+          answer: faq.answer.trim(),
+        })),
+      deliveryOptions: data.deliveryOptions
+        ? data.deliveryOptions.split(",").map((item) => item.trim()).filter(Boolean)
+        : [],
     };
 
-    try {
-      await axiosInstance.post("/api/v1/products/create-product", payload);
-    } catch (error: any) {
-      if (!isDuplicateSlugError(error)) {
-        throw error;
-      }
+    if (editProductId) {
+      await axiosInstance.patch(
+        `/api/v1/products/update-product/${encodeURIComponent(editProductId)}`,
+        payload
+      );
+    } else {
+      try {
+        await axiosInstance.post("/api/v1/products/create-product", payload);
+      } catch (error: any) {
+        if (!isDuplicateSlugError(error)) {
+          throw error;
+        }
 
-      await axiosInstance.post("/api/v1/products/create-product", {
-        ...payload,
-        slug: getUniqueRetrySlug(data.slug, data.title),
-      });
+        await axiosInstance.post("/api/v1/products/create-product", {
+          ...payload,
+          slug: getUniqueRetrySlug(data.slug, data.title),
+        });
+      }
     }
 
     router.push("/dashboard/all-products");
@@ -554,10 +764,6 @@ const convertFileToBase64 = (file: File) => {
         const updatedImages = [...images];
         updatedImages[index] = uploadedImage;
 
-        if (index === images.length - 1 && updatedImages.length < 8) {
-          updatedImages.push(null);
-        }
-
         setImages(updatedImages);
         setValue("images", updatedImages.filter(isUploadedImage));
         } catch (error) {
@@ -577,12 +783,7 @@ const convertFileToBase64 = (file: File) => {
     });
     }
 
-    updatedImages.splice(index, 1);
-
-    // Add null placeholder
-    if (!updatedImages.includes(null) && updatedImages.length < 8) {
-    updatedImages.push(null);
-    }
+    updatedImages[index] = null;
 
   setImages(updatedImages);
   setValue("images", updatedImages.filter(isUploadedImage));
@@ -598,27 +799,46 @@ const convertFileToBase64 = (file: File) => {
         onSubmit={handleSubmit(onSubmit)}
       >
         <h2 className="py-2 font-Poppins text-3xl font-bold text-white">
-          Create Product
+          {editProductId ? "Edit Product" : "Create Product"}
         </h2>
 
         <div className="mt-1 flex items-center gap-1 text-sm font-semibold text-[#c4c8d2]">
           <span className="cursor-pointer text-[#80Deea]">Dashboard</span>
           <ChevronRight size={18} className="opacity-[.8]" />
-          <span>Create Product</span>
+          <span>{editProductId ? "Edit Product" : "Create Product"}</span>
         </div>
 
                     {/* {number-01} */}
         <div className="mt-6 grid w-full gap-6 xl:grid-cols-[420px_minmax(0,1fr)_minmax(0,1fr)]">
-          <div className="w-full rounded-md border border-[#111827] bg-[#070b13] p-5 shadow-[0_18px_48px_-34px_rgba(0,0,0,0.9)]">
-            <ImagePlaceHolder
-              setOpenImageModal={handleOpenImageModal}
-              size="765 x 850"
-              small={false}
-              index={0}
-              onImageChange={handleImageChange}
-              
-              onRemove={handleRemoveImage}
-            />
+          <div className="w-full rounded-md border border-[#111827] bg-[#070b13] p-5 shadow-[0_18px_48px_-34px_rgba(0,0,0,0.9)] xl:col-span-3">
+            <div className="mb-4">
+              <h3 className="font-bold text-white">Product Images</h3>
+              <p className="mt-1 text-xs text-slate-400">Upload up to five images. The first image is the storefront cover.</p>
+            </div>
+            <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-5">
+              {Array.from({ length: 5 }, (_, index) => {
+                const image = images[index];
+                const imageUrl =
+                  typeof image === "string"
+                    ? image
+                    : image && typeof image === "object"
+                      ? image.file_url
+                      : null;
+
+                return (
+                  <ImagePlaceHolder
+                    key={index}
+                    value={imageUrl}
+                    setOpenImageModal={handleOpenImageModal}
+                    size="765 x 850"
+                    small
+                    index={index}
+                    onImageChange={handleImageChange}
+                    onRemove={handleRemoveImage}
+                  />
+                );
+              })}
+            </div>
           </div>
 
                     {/* {number-02} */}
@@ -682,6 +902,235 @@ const convertFileToBase64 = (file: File) => {
                   {errors.warranty.message as string}
                 </p>
               )}
+
+              <label className="block text-sm font-semibold text-gray-300">
+                Product Highlights (one bullet per line)
+                <textarea
+                  rows={4}
+                  placeholder={"Premium build quality\nDatabase-backed warranty\nEasy delivery"}
+                  className="mt-2 w-full rounded-md border border-[#1f2937] bg-white px-3 py-2 text-sm text-[#111827] outline-none focus:border-blue-500"
+                  {...register("highlights")}
+                />
+              </label>
+
+              <Input
+                label="Return Policy"
+                placeholder="7 Days Returns"
+                {...register("returnPolicy")}
+              />
+
+              <Input
+                label="Delivery Options"
+                placeholder="Dhaka Home Delivery, Cash on Delivery"
+                {...register("deliveryOptions")}
+              />
+
+              <section className="space-y-3 rounded-xl border border-[#1f2937] bg-[#0b1220] p-4">
+                <div className="flex items-center justify-between gap-3">
+                  <div>
+                    <h3 className="font-bold text-white">What You Get</h3>
+                    <p className="text-xs text-slate-400">Feature cards shown on the product page.</p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => whatYouGetFields.append({ title: "", description: "" })}
+                    className="rounded-lg border border-sky-400/40 px-3 py-2 text-xs font-bold text-sky-200 hover:bg-sky-400/10"
+                  >
+                    Add feature
+                  </button>
+                </div>
+                {whatYouGetFields.fields.map((field, index) => (
+                  <div key={field.id} className="grid gap-2 rounded-lg border border-white/10 p-3">
+                    <div className="flex items-center justify-between">
+                      <span className="text-xs font-bold text-slate-400">Feature {index + 1}</span>
+                      <button type="button" onClick={() => whatYouGetFields.remove(index)} className="text-xs font-bold text-rose-300 hover:text-rose-200">Remove</button>
+                    </div>
+                    <input
+                      {...register(`whatYouGet.${index}.title` as const)}
+                      placeholder="Feature title"
+                      className="h-10 rounded-md border border-[#1f2937] bg-white px-3 text-sm text-slate-950"
+                    />
+                    <textarea
+                      {...register(`whatYouGet.${index}.description` as const)}
+                      placeholder="Short feature description"
+                      rows={2}
+                      className="rounded-md border border-[#1f2937] bg-white px-3 py-2 text-sm text-slate-950"
+                    />
+                  </div>
+                ))}
+              </section>
+
+              <section className="space-y-3 rounded-xl border border-[#1f2937] bg-[#0b1220] p-4">
+                <div className="flex items-center justify-between gap-3">
+                  <div>
+                    <h3 className="font-bold text-white">Pricing Plans / Variants</h3>
+                    <p className="text-xs text-slate-400">Optional selectable package or tier choices.</p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => pricingPlanFields.append({
+                      name: "",
+                      durationOrSpec: "",
+                      price: "",
+                      regularPrice: "",
+                      inStock: true,
+                    })}
+                    className="rounded-lg border border-sky-400/40 px-3 py-2 text-xs font-bold text-sky-200 hover:bg-sky-400/10"
+                  >
+                    Add plan
+                  </button>
+                </div>
+                {pricingPlanFields.fields.map((field, index) => (
+                  <div key={field.id} className="grid gap-2 rounded-lg border border-white/10 p-3">
+                    <div className="flex items-center justify-between">
+                      <span className="text-xs font-bold text-slate-400">Plan {index + 1}</span>
+                      <button type="button" onClick={() => pricingPlanFields.remove(index)} className="text-xs font-bold text-rose-300 hover:text-rose-200">Remove</button>
+                    </div>
+                    <input
+                      {...register(`pricingPlans.${index}.name` as const)}
+                      placeholder="Plan name (e.g. Standard)"
+                      className="h-10 rounded-md border border-[#1f2937] bg-white px-3 text-sm text-slate-950"
+                    />
+                    <input
+                      {...register(`pricingPlans.${index}.durationOrSpec` as const)}
+                      placeholder="Duration or specification"
+                      className="h-10 rounded-md border border-[#1f2937] bg-white px-3 text-sm text-slate-950"
+                    />
+                    <div className="grid grid-cols-2 gap-2">
+                      <input
+                        type="number"
+                        min="0"
+                        {...register(`pricingPlans.${index}.price` as const, {
+                          setValueAs: (value) => value === "" ? "" : Number(value),
+                        })}
+                        placeholder="Price (৳)"
+                        className="h-10 min-w-0 rounded-md border border-[#1f2937] bg-white px-3 text-sm text-slate-950"
+                      />
+                      <input
+                        type="number"
+                        min="0"
+                        {...register(`pricingPlans.${index}.regularPrice` as const, {
+                          setValueAs: (value) => value === "" ? "" : Number(value),
+                        })}
+                        placeholder="Regular price (৳)"
+                        className="h-10 min-w-0 rounded-md border border-[#1f2937] bg-white px-3 text-sm text-slate-950"
+                      />
+                    </div>
+                    <select
+                      {...register(`pricingPlans.${index}.inStock` as const, {
+                        setValueAs: (value) => value === "true",
+                      })}
+                      className="h-10 rounded-md border border-[#1f2937] bg-white px-3 text-sm text-slate-950"
+                    >
+                      <option value="true">Available</option>
+                      <option value="false">Out of stock</option>
+                    </select>
+                  </div>
+                ))}
+              </section>
+
+              <section className="space-y-3 rounded-xl border border-[#1f2937] bg-[#0b1220] p-4">
+                <div className="flex items-center justify-between gap-3">
+                  <div>
+                    <h3 className="font-bold text-white">How It Works</h3>
+                    <p className="text-xs text-slate-400">Add steps in the order customers should follow.</p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => howItWorksFields.append({
+                      stepNumber: howItWorksFields.fields.length + 1,
+                      title: "",
+                      description: "",
+                    })}
+                    className="rounded-lg border border-sky-400/40 px-3 py-2 text-xs font-bold text-sky-200 hover:bg-sky-400/10"
+                  >
+                    Add step
+                  </button>
+                </div>
+                {howItWorksFields.fields.map((field, index) => (
+                  <div key={field.id} className="grid gap-2 rounded-lg border border-white/10 p-3">
+                    <div className="flex items-center justify-between">
+                      <span className="text-xs font-bold text-slate-400">Step {index + 1}</span>
+                      <button type="button" onClick={() => howItWorksFields.remove(index)} className="text-xs font-bold text-rose-300 hover:text-rose-200">Remove</button>
+                    </div>
+                    <input
+                      type="number"
+                      min="1"
+                      {...register(`howItWorks.${index}.stepNumber` as const, {
+                        setValueAs: (value) => value === "" ? index + 1 : Number(value),
+                      })}
+                      aria-label={`Step ${index + 1} number`}
+                      className="h-10 rounded-md border border-[#1f2937] bg-white px-3 text-sm text-slate-950"
+                    />
+                    <input
+                      {...register(`howItWorks.${index}.title` as const)}
+                      placeholder="Step title"
+                      className="h-10 rounded-md border border-[#1f2937] bg-white px-3 text-sm text-slate-950"
+                    />
+                    <textarea
+                      {...register(`howItWorks.${index}.description` as const)}
+                      placeholder="Step description"
+                      rows={2}
+                      className="rounded-md border border-[#1f2937] bg-white px-3 py-2 text-sm text-slate-950"
+                    />
+                  </div>
+                ))}
+              </section>
+
+              <label className="block text-sm font-semibold text-gray-300">
+                Suitable For (one item per line)
+                <textarea
+                  rows={3}
+                  {...register("suitableFor")}
+                  placeholder={"Everyday use\nFirst-time buyers"}
+                  className="mt-2 w-full rounded-md border border-[#1f2937] bg-white px-3 py-2 text-sm text-slate-950"
+                />
+              </label>
+
+              <label className="block text-sm font-semibold text-gray-300">
+                Not Suitable For (one item per line)
+                <textarea
+                  rows={3}
+                  {...register("notSuitableFor")}
+                  placeholder="Buyers looking for a different size"
+                  className="mt-2 w-full rounded-md border border-[#1f2937] bg-white px-3 py-2 text-sm text-slate-950"
+                />
+              </label>
+
+              <section className="space-y-3 rounded-xl border border-[#1f2937] bg-[#0b1220] p-4">
+                <div className="flex items-center justify-between gap-3">
+                  <div>
+                    <h3 className="font-bold text-white">Frequently Asked Questions</h3>
+                    <p className="text-xs text-slate-400">Questions and answers shown in an expandable list.</p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => faqFields.append({ question: "", answer: "" })}
+                    className="rounded-lg border border-sky-400/40 px-3 py-2 text-xs font-bold text-sky-200 hover:bg-sky-400/10"
+                  >
+                    Add FAQ
+                  </button>
+                </div>
+                {faqFields.fields.map((field, index) => (
+                  <div key={field.id} className="grid gap-2 rounded-lg border border-white/10 p-3">
+                    <div className="flex items-center justify-between">
+                      <span className="text-xs font-bold text-slate-400">FAQ {index + 1}</span>
+                      <button type="button" onClick={() => faqFields.remove(index)} className="text-xs font-bold text-rose-300 hover:text-rose-200">Remove</button>
+                    </div>
+                    <input
+                      {...register(`faqs.${index}.question` as const)}
+                      placeholder="Question"
+                      className="h-10 rounded-md border border-[#1f2937] bg-white px-3 text-sm text-slate-950"
+                    />
+                    <textarea
+                      {...register(`faqs.${index}.answer` as const)}
+                      placeholder="Answer"
+                      rows={2}
+                      className="rounded-md border border-[#1f2937] bg-white px-3 py-2 text-sm text-slate-950"
+                    />
+                  </div>
+                ))}
+              </section>
 
               <Input label="Slug *"
                 placeholder="product_slug"
@@ -871,7 +1320,7 @@ const convertFileToBase64 = (file: File) => {
 <div className="mt-2">
   <Input
     label="Regular Price"
-    placeholder="20$"
+    placeholder="৳20"
     {...register("regular_price", {
       valueAsNumber: true,
       min: {
@@ -893,7 +1342,7 @@ const convertFileToBase64 = (file: File) => {
 <div className="mt-2">
   <Input
     label="Sale Price *"
-    placeholder="15$"
+    placeholder="৳15"
     {...register("sale_price", {
       required: "Sale Price is required",
       valueAsNumber: true,
@@ -1014,9 +1463,13 @@ const convertFileToBase64 = (file: File) => {
   <button
     type="submit"
     className="rounded-md bg-blue-600 px-5 py-2.5 text-sm font-semibold text-white transition hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-70"
-    disabled={isLoading || loading}
+    disabled={isLoading || isLoadingProduct || loading}
   >
-    {isLoading || loading ? "Creating..." : "Create"}
+    {isLoading || isLoadingProduct || loading
+      ? "Saving..."
+      : editProductId
+        ? "Save Changes"
+        : "Create"}
 </button>
 </div>
       </form>
@@ -1123,4 +1576,10 @@ const convertFileToBase64 = (file: File) => {
     );
   };
 
-  export default Page;
+  const CreateProductPage = () => (
+    <Suspense fallback={<div className="p-6 text-sm text-gray-300">Loading product form...</div>}>
+      <Page />
+    </Suspense>
+  );
+
+  export default CreateProductPage;

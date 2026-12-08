@@ -25,6 +25,11 @@ export type CartProduct = {
   sale_price?: number;
   price?: number;
   regular_price?: number;
+  selectedVariantKey?: string;
+  pricingPlanName?: string;
+  selectedSize?: string;
+  variantName?: string;
+  durationOrSpec?: string;
   sold?: number;
   totalSold?: number;
   sold_out?: number;
@@ -56,6 +61,13 @@ const CartContext = createContext<CartContextValue | undefined>(undefined);
 
 const getProductKey = (product: CartProduct) =>
   product.id || product._id || product.productId || product.slug;
+
+const getCartLineKey = (product: CartProduct) => {
+  const productKey = getProductKey(product);
+  return productKey
+    ? `${productKey}:${product.selectedVariantKey || "default"}`
+    : undefined;
+};
 
 const getStorageKey = (user: any) => {
   const userKey = user?.id || user?._id || user?.email || "guest";
@@ -117,21 +129,21 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
 
   const addToCart = useCallback(
     (product: CartProduct, quantity = 1) => {
-      const productKey = getProductKey(product);
+      const lineKey = getCartLineKey(product);
       const nextQuantity = Math.max(1, quantity);
 
-      if (!productKey) {
+      if (!lineKey) {
         return;
       }
 
       setCartItems((currentItems) => {
         const existingItem = currentItems.find(
-          (item) => getProductKey(item.product) === productKey
+          (item) => getCartLineKey(item.product) === lineKey
         );
 
         if (existingItem) {
           return currentItems.map((item) =>
-            getProductKey(item.product) === productKey
+            getCartLineKey(item.product) === lineKey
               ? { ...item, quantity: item.quantity + nextQuantity }
               : item
           );
@@ -146,14 +158,14 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
 
   const removeFromCart = useCallback(
     (product: CartProduct) => {
-      const productKey = getProductKey(product);
+      const lineKey = getCartLineKey(product);
 
-      if (!productKey) {
+      if (!lineKey) {
         return;
       }
 
       setCartItems((currentItems) =>
-        currentItems.filter((item) => getProductKey(item.product) !== productKey)
+        currentItems.filter((item) => getCartLineKey(item.product) !== lineKey)
       );
       syncCartChange(product, "remove");
     },
@@ -162,9 +174,9 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
 
   const updateCartQuantity = useCallback(
     (product: CartProduct, quantity: number) => {
-      const productKey = getProductKey(product);
+      const lineKey = getCartLineKey(product);
 
-      if (!productKey) {
+      if (!lineKey) {
         return;
       }
 
@@ -175,7 +187,7 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
 
       setCartItems((currentItems) =>
         currentItems.map((item) =>
-          getProductKey(item.product) === productKey
+          getCartLineKey(item.product) === lineKey
             ? { ...item, quantity }
             : item
         )
@@ -194,17 +206,17 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
 
   const isInCart = useCallback(
     (product: CartProduct) => {
-      const productKey = getProductKey(product);
-      return cartItems.some((item) => getProductKey(item.product) === productKey);
+      const lineKey = getCartLineKey(product);
+      return cartItems.some((item) => getCartLineKey(item.product) === lineKey);
     },
     [cartItems]
   );
 
   const getCartQuantity = useCallback(
     (product: CartProduct) => {
-      const productKey = getProductKey(product);
+      const lineKey = getCartLineKey(product);
       const item = cartItems.find(
-        (cartItem) => getProductKey(cartItem.product) === productKey
+        (cartItem) => getCartLineKey(cartItem.product) === lineKey
       );
 
       return item?.quantity || 0;

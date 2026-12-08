@@ -18,13 +18,11 @@ type OrderSummaryProps = {
   isPreparing: boolean;
 };
 
-const formatPrice = (value: number, currency: "USD" | "BDT") =>
-  new Intl.NumberFormat(currency === "BDT" ? "en-BD" : "en-US", {
-    style: "currency",
-    currency,
+const formatPrice = (value: number, _currency: "USD" | "BDT") =>
+  `৳${new Intl.NumberFormat("en-BD", {
     minimumFractionDigits: 2,
     maximumFractionDigits: 2,
-  }).format(Number.isFinite(value) ? value : 0);
+  }).format(Number.isFinite(value) ? value : 0)}`;
 
 export default function OrderSummary({
   cartItems,
@@ -52,8 +50,13 @@ export default function OrderSummary({
 
       <div className="max-h-[320px] space-y-4 overflow-y-auto p-6">
         {cartItems.map(({ product, quantity }, index) => {
-          const key =
-            product.id || product._id || product.productId || product.slug || index;
+          const productKey =
+            product.id ||
+            product._id ||
+            product.productId ||
+            product.slug ||
+            "cart-item";
+          const key = `${productKey}:${index}`;
 
           return (
             <div

@@ -3,6 +3,8 @@
 import { useQuery } from "@tanstack/react-query";
 import axios from "axios";
 import Link from "next/link";
+import ReliabilityCard from "./ReliabilityCard";
+import AiRiskObservabilityCard from "./AiRiskObservabilityCard";
 
 type RevenuePoint = {
   month: string;
@@ -444,6 +446,9 @@ const DashboardPage = () => {
           <StatBadge key={stat.label} {...stat} />
         ))}
       </section>
+
+      <ReliabilityCard />
+      <AiRiskObservabilityCard />
 
       <section className="mt-6 grid gap-6 xl:grid-cols-[1.42fr_0.78fr]">
         <div className="rounded-md border border-[#101a31] bg-[#050810] p-7">

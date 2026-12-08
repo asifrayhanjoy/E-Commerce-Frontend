@@ -1,10 +1,11 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { ChangeEvent } from "react";
 
 type ImagePlaceHolderProps = {
   index: number;
+  value?: string | null;
   size?: string;
   small?: boolean;
   setOpenImageModal?: (
@@ -19,6 +20,7 @@ type ImagePlaceHolderProps = {
 
 const ImagePlaceHolder = ({
   index,
+  value = null,
   size = "Upload image",
   small = false,
   setOpenImageModal,
@@ -27,6 +29,10 @@ const ImagePlaceHolder = ({
 }: ImagePlaceHolderProps) => {
   const inputRef = useRef<HTMLInputElement | null>(null);
   const [previewUrl, setPreviewUrl] = useState<string | null>(null);
+
+  useEffect(() => {
+    setPreviewUrl(value);
+  }, [value]);
 
   const handleSelectImage = () => {
     inputRef.current?.click();

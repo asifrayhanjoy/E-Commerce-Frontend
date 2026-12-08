@@ -11,8 +11,15 @@ import {
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
+import CatalogLiveSearch, {
+  type CatalogSearchOption,
+} from "@/components/catalog/CatalogLiveSearch";
 import ProductCard from "@/components/ProductCard/page";
 import axiosInstance from "@/utils/axiosinstance";
+import {
+  PRODUCT_DETAILS_PATH,
+  saveSelectedProductDetails,
+} from "@/utils/productDetailsRoute";
 
 type ProductImage = {
   url?: string;
@@ -27,6 +34,7 @@ type ProductShop = {
 type CatalogProduct = {
   id?: string;
   _id?: string;
+  slug?: string;
   title?: string;
   brand?: string;
   category?: string;
@@ -184,7 +192,12 @@ export default function ProductCatalog({
   const [appliedMaxPrice, setAppliedMaxPrice] = useState(priceLimit);
   const [minRating, setMinRating] = useState("");
   const [page, setPage] = useState(1);
-  const searchQuery = initialSearch.trim().toLowerCase();
+  const [searchInput, setSearchInput] = useState(initialSearch);
+  const searchQuery = searchInput.trim().toLowerCase();
+
+  useEffect(() => {
+    setSearchInput(initialSearch);
+  }, [initialSearch]);
 
   useEffect(() => {
     setPage(1);
@@ -237,6 +250,29 @@ export default function ProductCatalog({
   });
 
   const backendProducts = Array.isArray(data?.products) ? data.products : [];
+  const searchOptions = useMemo<CatalogSearchOption[]>(
+    () =>
+      backendProducts.map((product, index) => ({
+        id: String(product.id || product._id || `${product.title}-${index}`),
+        title: product.title || "Untitled product",
+        subtitle:
+          product.Shop?.name ||
+          product.shop?.name ||
+          product.brand ||
+          product.category ||
+          "",
+        searchText: getSearchableProductText(product),
+        imageUrl: product.images?.[0]?.url,
+        priceLabel: `৳${new Intl.NumberFormat("en-BD", {
+          maximumFractionDigits: 0,
+        }).format(getProductPrice(product))}`,
+        onSelect: () => {
+          saveSelectedProductDetails(product);
+          router.push(PRODUCT_DETAILS_PATH);
+        },
+      })),
+    [backendProducts, router]
+  );
   const filteredProducts = useMemo(
     () =>
       backendProducts.filter((product) => {
@@ -335,6 +371,17 @@ export default function ProductCatalog({
           )}
         </div>
 
+        <CatalogLiveSearch
+          label={pageLabel}
+          placeholder={`Search ${isOffersPage ? "offers" : "products"}...`}
+          value={searchInput}
+          options={searchOptions}
+          onChange={(value) => {
+            setSearchInput(value);
+            setPage(1);
+          }}
+        />
+
         <div className="grid gap-7 lg:grid-cols-[280px_minmax(0,1fr)]">
           <aside className="h-fit rounded-[24px] border border-slate-200/80 bg-white p-6 shadow-[0_16px_40px_-32px_rgba(15,23,42,0.5)] lg:sticky lg:top-32">
             <div>
@@ -352,7 +399,7 @@ export default function ProductCatalog({
                 />
                 <div className="mt-6 flex items-center justify-between gap-4">
                   <span className="text-sm font-bold tabular-nums text-slate-600">
-                    $0 - ${maxPriceDraft}
+                    {`৳0 - ৳${maxPriceDraft}`}
                   </span>
                   <button
                     type="button"

@@ -99,10 +99,9 @@ const emptyOrderStats: OrderStats = {
 };
 
 const formatCurrency = (value?: number) =>
-  new Intl.NumberFormat("en-US", {
-    style: "currency",
-    currency: "USD",
-  }).format(Number(value || 0));
+  `৳${new Intl.NumberFormat("en-BD", {
+    maximumFractionDigits: 2,
+  }).format(Number(value || 0))}`;
 
 const formatDate = (value?: string) => {
   if (!value) {

@@ -16,9 +16,12 @@ import {
   PRODUCT_DETAILS_PATH,
   saveSelectedProductDetails,
 } from "@/utils/productDetailsRoute";
-import { useQuery } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import axiosInstance from "@/utils/axiosinstance";
 import axios from "axios";
+import type { CheckoutGateway } from "@/components/checkout/CheckoutPaymentForm";
+
+const PRODUCT_IMAGE_FALLBACK = "/product-placeholder.svg";
 
 type ShippingAddress = {
   id?: string;
@@ -32,19 +35,37 @@ type ShippingAddress = {
   isDefault?: boolean;
 };
 
+type AddressForm = {
+  label: string;
+  name: string;
+  street: string;
+  city: string;
+  zip: string;
+  country: string;
+};
+
+const EMPTY_ADDRESS_FORM: AddressForm = {
+  label: "Home",
+  name: "",
+  street: "",
+  city: "",
+  zip: "",
+  country: "Bangladesh",
+};
+
+const DEFAULT_CHECKOUT_PAYMENT_METHOD: CheckoutGateway = "STRIPE_CARD";
+
 const formatPrice = (value: number | string) => {
   const numericValue = Number(value);
 
   if (!Number.isFinite(numericValue)) {
-    return `$${value}`;
+    return `৳${value}`;
   }
 
-  return new Intl.NumberFormat("en-US", {
-    style: "currency",
-    currency: "USD",
+  return `৳${new Intl.NumberFormat("en-BD", {
     minimumFractionDigits: 2,
     maximumFractionDigits: 2,
-  }).format(numericValue);
+  }).format(numericValue)}`;
 };
 
 const getProductPrice = (product: any) => {
@@ -77,9 +98,12 @@ export default function CartPage() {
     clearCart,
   } = useCart();
   const { user, isLoading: isUserLoading } = useUser();
+  const queryClient = useQueryClient();
   const router = useRouter();
   const [couponCode, setCouponCode] = useState("");
   const [selectedAddressId, setSelectedAddressId] = useState<string>("");
+  const [isAddressFormOpen, setIsAddressFormOpen] = useState(false);
+  const [addressForm, setAddressForm] = useState<AddressForm>(EMPTY_ADDRESS_FORM);
   const [storedCouponCode, setStoredCouponCode] = useState("");
   const [error, setError] = useState("");
   const [checkoutError, setCheckoutError] = useState("");
@@ -95,7 +119,10 @@ export default function CartPage() {
       product.Shop?._id ||
       product.shop?.id ||
       product.shop?._id,
-    selectedOptions: {},
+    selectedOptions: {
+      pricingPlanName: product.pricingPlanName,
+      size: product.selectedSize,
+    },
     discount_codes: (product as any).discount_codes || [],
   }));
   const clearAppliedCoupon = () => {
@@ -115,7 +142,10 @@ export default function CartPage() {
     }
 
     setCheckoutError("");
-    const params = new URLSearchParams({ address: selectedAddressId });
+    const params = new URLSearchParams({
+      address: selectedAddressId,
+      method: DEFAULT_CHECKOUT_PAYMENT_METHOD,
+    });
     if (storedCouponCode) {
       params.set("coupon", storedCouponCode);
     }
@@ -137,6 +167,31 @@ export default function CartPage() {
         : [];
     },
     staleTime: 1000 * 60,
+  });
+
+  const createAddressMutation = useMutation({
+    mutationFn: async (payload: AddressForm & { isDefault: boolean }) => {
+      const response = await axiosInstance.post("/api/v1/auth/addresses", payload);
+      return response.data?.address as ShippingAddress | undefined;
+    },
+    onSuccess: async (address) => {
+      const addressId = address?.id || address?._id || "";
+      if (address) {
+        queryClient.setQueryData<ShippingAddress[]>(
+          ["user-addresses"],
+          (current = []) => [
+            address,
+            ...current.filter(
+              (item) => (item.id || item._id) !== addressId
+            ),
+          ]
+        );
+      }
+      if (addressId) setSelectedAddressId(addressId);
+      setAddressForm(EMPTY_ADDRESS_FORM);
+      setIsAddressFormOpen(false);
+      await queryClient.invalidateQueries({ queryKey: ["user-addresses"] });
+    },
   });
 
   const couponCodeApplyHandler = async () => {
@@ -245,7 +300,7 @@ export default function CartPage() {
         {cartItems.length > 0 && (
           <button
             type="button"
-            className="inline-flex items-center gap-2 rounded border border-slate-300 px-4 py-2 text-sm font-semibold text-slate-700 transition hover:border-red-200 hover:bg-red-50 hover:text-red-600"
+            className="inline-flex items-center gap-2 rounded border border-slate-300 px-4 py-2 text-sm font-semibold text-slate-700 transition hover:border-rose-400 hover:bg-rose-500/20 hover:text-rose-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rose-400"
             onClick={() => {
               clearAppliedCoupon();
               clearCart();
@@ -262,9 +317,10 @@ export default function CartPage() {
           <section className="space-y-4">
             {cartItems.map(({ product, quantity }) => {
               const imageUrl =
-                product?.images?.[0]?.url ||
-                "https://images.unsplash.com/photo-1635405074683-96d6921a2a68?w=500&auto=format";
-              const productTitle = product?.title || "Untitled product";
+                typeof product?.images?.[0]?.url === "string"
+                  ? product.images[0].url.trim()
+                  : "";
+              const productTitle = product?.title || "";
               const productName =
                 product?.Shop?.name ||
                 product?.shop?.name ||
@@ -275,7 +331,7 @@ export default function CartPage() {
 
               return (
                 <article
-                  key={product.id || product.slug}
+                  key={`${product.id || product.slug}:${product.selectedVariantKey || "default"}`}
                   className="grid gap-4 rounded-[24px] border border-slate-200/80 bg-white p-4 shadow-[0_16px_28px_-24px_rgba(15,23,42,0.45)] transition hover:border-blue-100 sm:grid-cols-[130px_1fr_auto] sm:p-5"
                 >
                   <Link
@@ -284,7 +340,11 @@ export default function CartPage() {
                     className="h-[130px] overflow-hidden rounded-2xl bg-slate-50"
                   >
                     <img
-                      src={imageUrl}
+                      src={imageUrl || PRODUCT_IMAGE_FALLBACK}
+                      onError={(event) => {
+                        event.currentTarget.onerror = null;
+                        event.currentTarget.src = PRODUCT_IMAGE_FALLBACK;
+                      }}
                       alt={productTitle}
                       width={130}
                       height={130}
@@ -304,6 +364,11 @@ export default function CartPage() {
                         {productTitle}
                       </h2>
                     </Link>
+                    {product.variantName && (
+                      <p className="mt-1 text-xs font-semibold text-slate-500">
+                        Option: {product.variantName}
+                      </p>
+                    )}
                     <p className="mt-3 text-sm font-semibold text-slate-500">
                       Unit price:{" "}
                       <span className="text-slate-950">
@@ -445,22 +510,96 @@ export default function CartPage() {
                   })}
                 </select>
               ) : (
-                <select
-                  id="shipping-address"
-                  className="h-12 w-full rounded border border-slate-300 bg-white px-3 text-base font-semibold text-slate-500 outline-none"
-                  value=""
-                  disabled
-                >
-                  <option value="">No saved address found</option>
-                </select>
+                <p className="rounded-xl border border-amber-300/30 bg-amber-400/10 px-4 py-3 text-sm font-semibold text-amber-200">
+                  No saved address found. Add one here to continue.
+                </p>
               )}
-            </div>
-
-            <div className="border-t border-slate-200 py-5">
-              <p className="text-sm font-bold text-slate-950">Payment method</p>
-              <p className="mt-2 text-sm leading-6 text-slate-500">
-                Choose Stripe card, bank transfer, bKash, or Nagad securely in the next step.
-              </p>
+              <button
+                type="button"
+                onClick={() => setIsAddressFormOpen((isOpen) => !isOpen)}
+                className="mt-3 inline-flex min-h-10 items-center justify-center rounded-lg border border-sky-400/40 bg-sky-400/10 px-4 text-sm font-bold text-sky-700 transition hover:bg-sky-400/20"
+              >
+                {isAddressFormOpen ? "Cancel" : "Add Shipping Address"}
+              </button>
+              {isAddressFormOpen && (
+                <form
+                  className="mt-4 space-y-3 rounded-xl border border-slate-200 p-4"
+                  onSubmit={(event) => {
+                    event.preventDefault();
+                    createAddressMutation.mutate({
+                      ...addressForm,
+                      isDefault: addresses.length === 0,
+                    });
+                  }}
+                >
+                  <label className="block text-xs font-bold text-slate-600">
+                    Address label
+                    <select
+                      value={addressForm.label}
+                      onChange={(event) =>
+                        setAddressForm((current) => ({
+                          ...current,
+                          label: event.target.value,
+                        }))
+                      }
+                      className="mt-1 h-10 w-full rounded-lg border border-slate-300 px-3 text-sm"
+                    >
+                      <option value="Home">Home</option>
+                      <option value="Office">Office</option>
+                    </select>
+                  </label>
+                  {([
+                    ["name", "Recipient name"],
+                    ["street", "Street address"],
+                    ["city", "City"],
+                    ["zip", "ZIP / postal code"],
+                    ["country", "Country"],
+                  ] as const).map(([field, label]) => (
+                    <label key={field} className="block text-xs font-bold text-slate-600">
+                      {label}
+                      <input
+                        required
+                        value={addressForm[field]}
+                        onChange={(event) =>
+                          setAddressForm((current) => ({
+                            ...current,
+                            [field]: event.target.value,
+                          }))
+                        }
+                        autoComplete={
+                          field === "name"
+                            ? "name"
+                            : field === "street"
+                              ? "street-address"
+                              : field === "city"
+                                ? "address-level2"
+                                : field === "zip"
+                                  ? "postal-code"
+                                  : "country-name"
+                        }
+                        className="mt-1 h-10 w-full rounded-lg border border-slate-300 px-3 text-sm font-medium"
+                      />
+                    </label>
+                  ))}
+                  {createAddressMutation.isError && (
+                    <p role="alert" className="text-sm font-semibold text-rose-600">
+                      {axios.isAxiosError(createAddressMutation.error)
+                        ? createAddressMutation.error.response?.data?.message ||
+                          "Could not save this address."
+                        : "Could not save this address."}
+                    </p>
+                  )}
+                  <button
+                    type="submit"
+                    disabled={createAddressMutation.isPending}
+                    className="h-11 w-full rounded-lg bg-sky-500 text-sm font-extrabold text-slate-950 transition hover:bg-sky-400 disabled:cursor-not-allowed disabled:opacity-60"
+                  >
+                    {createAddressMutation.isPending
+                      ? "Saving address..."
+                      : "Save and Select Address"}
+                  </button>
+                </form>
+              )}
             </div>
 
             <div className="flex items-center justify-between border-t border-slate-200 py-7 text-xl font-bold text-slate-950">
@@ -477,7 +616,11 @@ export default function CartPage() {
             <button
               type="button"
               onClick={continueToCheckout}
-              disabled={!isCartReady || areAddressesLoading}
+              disabled={
+                !isCartReady ||
+                areAddressesLoading ||
+                createAddressMutation.isPending
+              }
               className="h-14 w-full rounded-2xl bg-[#0b0f19] text-base font-bold text-white transition hover:-translate-y-0.5 hover:bg-blue-700 disabled:cursor-not-allowed disabled:bg-slate-400"
             >
               {!isCartReady || areAddressesLoading ? "Loading checkout..." : "Proceed to Checkout"}

@@ -1,9 +1,12 @@
-import React from "react";
+import React, { Suspense } from "react";
 import { Inter, Plus_Jakarta_Sans } from "next/font/google";
 import "./global.css";
 import Header from "./shared/widgets/header/Header";
 import Providers from "./providers";
 import Footer from "./shared/widgets/footer/Footer";
+import AuthModal from "@/components/auth/AuthModal";
+import PromotionalSurface from "@/components/promotions/PromotionalSurface";
+import ShoppingCopilot from "@/components/copilot/ShoppingCopilot";
 
 const inter = Inter({
   subsets: ["latin"],
@@ -42,8 +45,13 @@ export default function RootLayout({
       >
         <Providers>
           <Header />
+          <PromotionalSurface />
+          <Suspense fallback={null}>
+            <AuthModal />
+          </Suspense>
           {children}
           <Footer />
+          <ShoppingCopilot />
         </Providers>
       </body>
     </html>
