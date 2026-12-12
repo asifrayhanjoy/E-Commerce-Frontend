@@ -7,6 +7,7 @@ import Footer from "./shared/widgets/footer/Footer";
 import AuthModal from "@/components/auth/AuthModal";
 import PromotionalSurface from "@/components/promotions/PromotionalSurface";
 import ShoppingCopilot from "@/components/copilot/ShoppingCopilot";
+import CompareContainer from "@/components/copilot/CompareContainer";
 
 const inter = Inter({
   subsets: ["latin"],
@@ -52,6 +53,7 @@ export default function RootLayout({
           {children}
           <Footer />
           <ShoppingCopilot />
+          <CompareContainer />
         </Providers>
       </body>
     </html>

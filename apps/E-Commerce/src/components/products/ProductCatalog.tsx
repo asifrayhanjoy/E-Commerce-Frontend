@@ -7,10 +7,12 @@ import {
   RefreshCw,
   Star,
   X,
+  Search,
+  Brain,
 } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState, useCallback } from "react";
 import CatalogLiveSearch, {
   type CatalogSearchOption,
 } from "@/components/catalog/CatalogLiveSearch";
@@ -20,6 +22,15 @@ import {
   PRODUCT_DETAILS_PATH,
   saveSelectedProductDetails,
 } from "@/utils/productDetailsRoute";
+
+type SearchMode = "lexical" | "semantic" | "hybrid";
+
+type SemanticSearchResult = {
+  products: any[];
+  total: number;
+  searchMode: SearchMode;
+  latencyMs: number;
+};
 
 type ProductImage = {
   url?: string;
@@ -194,6 +205,9 @@ export default function ProductCatalog({
   const [page, setPage] = useState(1);
   const [searchInput, setSearchInput] = useState(initialSearch);
   const searchQuery = searchInput.trim().toLowerCase();
+  const [searchMode, setSearchMode] = useState<SearchMode>("lexical");
+  const [semanticSearchResults, setSemanticSearchResults] = useState<SemanticSearchResult | null>(null);
+  const [isSemanticSearching, setIsSemanticSearching] = useState(false);
 
   useEffect(() => {
     setSearchInput(initialSearch);
@@ -250,6 +264,42 @@ export default function ProductCatalog({
   });
 
   const backendProducts = Array.isArray(data?.products) ? data.products : [];
+
+  // Semantic search function
+  const performSemanticSearch = useCallback(async (query: string) => {
+    if (!query.trim()) {
+      setSemanticSearchResults(null);
+      return;
+    }
+
+    setIsSemanticSearching(true);
+    try {
+      const params = new URLSearchParams();
+      params.set('q', query);
+      params.set('limit', '100');
+
+      const response = await axiosInstance.get<SemanticSearchResult>(
+        `/api/v1/search/semantic?${params.toString()}`
+      );
+
+      setSemanticSearchResults(response.data);
+    } catch (error) {
+      console.warn('Semantic search failed:', error);
+      setSemanticSearchResults(null);
+    } finally {
+      setIsSemanticSearching(false);
+    }
+  }, []);
+
+  // Trigger semantic search when query changes and semantic mode is active
+  useEffect(() => {
+    if (searchMode !== 'lexical' && searchQuery) {
+      performSemanticSearch(searchQuery);
+    } else {
+      setSemanticSearchResults(null);
+    }
+  }, [searchQuery, searchMode, performSemanticSearch]);
+
   const searchOptions = useMemo<CatalogSearchOption[]>(
     () =>
       backendProducts.map((product, index) => ({
@@ -273,12 +323,23 @@ export default function ProductCatalog({
       })),
     [backendProducts, router]
   );
+
+  // Determine which products to show based on search mode
+  const displayProducts = useMemo(() => {
+    if (searchMode !== 'lexical' && semanticSearchResults?.products) {
+      return semanticSearchResults.products;
+    }
+    return backendProducts;
+  }, [searchMode, semanticSearchResults, backendProducts]);
+
   const filteredProducts = useMemo(
     () =>
-      backendProducts.filter((product) => {
+      displayProducts.filter((product) => {
+        // In semantic/hybrid mode, don't apply local keyword filter since server already did it
         const matchesSearch =
-          !searchQuery ||
-          getSearchableProductText(product).includes(searchQuery);
+          searchMode === 'lexical'
+            ? !searchQuery || getSearchableProductText(product).includes(searchQuery)
+            : true;
         const matchesCategory =
           !selectedCategories.length ||
           selectedCategories.some(
@@ -304,15 +365,19 @@ export default function ProductCatalog({
       }),
     [
       appliedMaxPrice,
-      backendProducts,
+      displayProducts,
       minRating,
       searchQuery,
+      searchMode,
       selectedCategories,
       selectedColors,
       selectedSizes,
     ]
   );
-  const total = filteredProducts.length;
+
+  // Use semantic search total if in semantic mode
+  const semanticTotal = semanticSearchResults?.total || 0;
+  const total = searchMode !== 'lexical' && semanticTotal > 0 ? semanticTotal : filteredProducts.length;
   const totalPages = Math.max(1, Math.ceil(total / pageSize));
   const currentPage = Math.min(page, totalPages);
   const products = filteredProducts.slice(
@@ -369,6 +434,90 @@ export default function ProductCatalog({
               <span className="text-blue-700">Search: {initialSearch}</span>
             </>
           )}
+        </div>
+
+        {/* Semantic Search Mode Toggle */}
+        <div className="mb-4">
+          <div className="flex items-center gap-3 flex-wrap">
+            <label className="text-sm font-semibold text-slate-700">Search Mode:</label>
+            <div className="inline-flex rounded-xl bg-slate-100 p-1" role="radiogroup" aria-label="Search mode">
+              {(["lexical", "semantic", "hybrid"] as SearchMode[]).map((mode) => (
+                <button
+                  key={mode}
+                  type="button"
+                  role="radio"
+                  aria-checked={searchMode === mode}
+                  onClick={() => {
+                    setSearchMode(mode);
+                    setPage(1);
+                  }}
+                  className={`inline-flex h-10 items-center justify-center gap-1.5 rounded-lg px-4 text-sm font-semibold transition ${
+                    searchMode === mode
+                      ? "bg-white text-[#0b0f19] shadow-sm"
+                      : "text-slate-600 hover:text-slate-800"
+                  }`}
+                >
+                  {mode === "lexical" && <Search size={15} />}
+                  {mode === "semantic" && <Brain size={15} />}
+                  {mode === "hybrid" && (
+                    <>
+                      <Search size={15} />
+                      <Brain size={15} />
+                    </>
+                  )}
+                  <span className="hidden sm:inline">
+                    {mode.charAt(0).toUpperCase() + mode.slice(1)}
+                  </span>
+                  <span className="inline sm:hidden">
+                    {mode === "lexical" ? "KW" : mode === "semantic" ? "AI" : "HY"}
+                  </span>
+                </button>
+              ))}
+            </div>
+
+            {/* Semantic Search Status Badge */}
+            {searchMode !== "lexical" && (
+              <div className="inline-flex items-center gap-2 rounded-full bg-blue-50 px-3 py-1 text-xs font-medium text-blue-700 border border-blue-100">
+                <span className="flex items-center gap-1">
+                  {isSemanticSearching ? (
+                    <>
+                      <svg className="animate-spin h-3 w-3" viewBox="0 0 24 24">
+                        <circle
+                          className="opacity-25"
+                          cx="12"
+                          cy="12"
+                          r="10"
+                          stroke="currentColor"
+                          strokeWidth="3"
+                          fill="none"
+                        />
+                        <path
+                          className="opacity-75"
+                          fill="currentColor"
+                          d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"
+                        />
+                      </svg>
+                      <span>Searching...</span>
+                    </>
+                  ) : semanticSearchResults ? (
+                    <>
+                      <Brain size={12} />
+                      <span>
+                        {searchMode === "semantic" ? "Semantic" : "Hybrid"} mode •
+                        {semanticSearchResults.latencyMs}ms •{" "}
+                        {formatNumber(semanticSearchResults.total)} results
+                      </span>
+                    </>
+                  ) : (
+                    <>
+                      <Brain size={12} />
+                      <span>{searchMode === "semantic" ? "Semantic" : "Hybrid"} mode</span>
+                    </>
+                  )}
+                </span>
+              </div>
+            )}
+          </div>
         </div>
 
         <CatalogLiveSearch

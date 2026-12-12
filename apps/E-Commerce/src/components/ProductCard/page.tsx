@@ -10,6 +10,7 @@ import {
   ShoppingBag,
   Star,
   X,
+  Scale,
 } from "lucide-react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
@@ -17,6 +18,7 @@ import { useState } from "react";
 import { useCart } from "@/contexts/CartContext";
 import { useWishlist } from "@/contexts/WishlistContext";
 import useUser from "@/hooks/use.User";
+import { useCompare } from "@/contexts/CompareContext";
 import {
   PRODUCT_DETAILS_PATH,
   saveSelectedProductDetails,
@@ -395,6 +397,7 @@ const ProductCard = ({
   const { user, isLoading } = useUser();
   const { addToCart, getCartQuantity } = useCart();
   const { isInWishlist, toggleWishlist } = useWishlist();
+  const { addToCompare, removeFromCompare, isInCompare, setIsCompareDrawerOpen } = useCompare();
   const firstImageUrl =
     typeof product?.images?.[0]?.url === "string"
       ? product.images[0].url.trim()
@@ -417,6 +420,7 @@ const ProductCard = ({
   const isWishlisted = isInWishlist(product);
   const cartQuantity = getCartQuantity(product);
   const isAddedToCart = cartQuantity > 0;
+  const isCompared = isInCompare(product.id || product._id);
 
   const handleWishlistClick = () => {
     if (isLoading) {
@@ -429,6 +433,33 @@ const ProductCard = ({
     }
 
     toggleWishlist(product);
+  };
+
+  const handleCompareClick = () => {
+    const productId = product.id || product._id;
+    if (isCompared) {
+      removeFromCompare(productId);
+    } else {
+      const added = addToCompare({
+        id: productId,
+        title: productTitle,
+        slug: product.slug || productId,
+        price: Number(salePrice || 0),
+        originalPrice: regularPrice ? Number(regularPrice) : undefined,
+        currency: "USD",
+        images: [imageUrl],
+        category: product.category || "General",
+        stock: Number(product.stock || 10),
+        rating: Number(product.ratings || 0),
+        reviewCount,
+        shopName: productName,
+        variants: product.variants || [],
+        addOns: product.addOns || [],
+      });
+      if (added) {
+        setIsCompareDrawerOpen(true);
+      }
+    }
   };
 
   const handleAddToCart = (quantity = 1) => {
@@ -486,6 +517,16 @@ const ProductCard = ({
         </Link>
 
         <div className="absolute bottom-4 right-4 flex flex-col gap-2 sm:translate-x-2 sm:opacity-0 sm:transition-all sm:duration-300 sm:group-hover:translate-x-0 sm:group-hover:opacity-100 sm:group-focus-within:translate-x-0 sm:group-focus-within:opacity-100">
+          <button
+            type="button"
+            aria-label="Compare product"
+            className={`grid size-10 place-items-center rounded-full border border-slate-200/80 bg-white/95 shadow-lg backdrop-blur transition duration-200 hover:scale-110 ${
+              isCompared ? "text-sky-600 border-sky-300 bg-sky-50" : "text-slate-700 hover:text-sky-600"
+            }`}
+            onClick={handleCompareClick}
+          >
+            <Scale size={21} />
+          </button>
           <button
             type="button"
             aria-label="Add to wishlist"

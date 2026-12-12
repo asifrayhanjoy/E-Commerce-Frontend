@@ -1,7 +1,8 @@
 "use client";
 
-import { Search } from "lucide-react";
+import { Search, Camera } from "lucide-react";
 import { useMemo, useState } from "react";
+import VisualSearchModal from "../copilot/VisualSearchModal";
 
 export type CatalogSearchOption = {
   id: string;
@@ -46,6 +47,7 @@ export default function CatalogLiveSearch({
   onChange,
 }: CatalogLiveSearchProps) {
   const [isOpen, setIsOpen] = useState(false);
+  const [isVisualSearchOpen, setIsVisualSearchOpen] = useState(false);
   const query = value.trim();
   const inputId = `catalog-search-${label.toLowerCase().replace(/[^a-z0-9]+/g, "-")}`;
   const resultsId = `${inputId}-results`;
@@ -69,6 +71,10 @@ export default function CatalogLiveSearch({
       </label>
       <div className="flex h-14 items-center gap-3 rounded-2xl border border-slate-200 bg-white px-4 shadow-[0_12px_30px_-24px_rgba(15,23,42,.55)] transition focus-within:border-sky-400 focus-within:ring-4 focus-within:ring-sky-400/10">
         <Search className="size-5 shrink-0 text-slate-400" aria-hidden="true" />
+        <Camera
+          className="size-5 shrink-0 text-amber-500 hover:text-amber-400 transition-colors"
+          aria-label="Visual search"
+        />
         <input
           id={inputId}
           role="combobox"
@@ -154,6 +160,10 @@ export default function CatalogLiveSearch({
           )}
         </div>
       )}
+      <VisualSearchModal
+        isOpen={isVisualSearchOpen}
+        onClose={() => setIsVisualSearchOpen(false)}
+      />
     </div>
   );
 }

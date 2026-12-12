@@ -18,9 +18,17 @@ type CopilotProduct = {
   shopName: string;
 };
 
+type ToolCallInfo = {
+  tool: string;
+  input: any;
+  output?: any;
+};
+
 type CopilotResult = {
   answer: string;
   products: CopilotProduct[];
+  agentic?: boolean;
+  toolCalls?: ToolCallInfo[];
 };
 
 const normalizeCopilotProduct = (product: unknown): CopilotProduct | null => {
@@ -89,6 +97,8 @@ export default function ShoppingCopilot() {
         message?: unknown;
         answer?: unknown;
         products?: unknown;
+        agentic?: boolean;
+        toolCalls?: any[];
       };
       if (!response.ok || resultBody.success !== true) {
         throw new Error(
@@ -113,6 +123,8 @@ export default function ShoppingCopilot() {
       setResult({
         answer: resultBody.answer,
         products: normalizedProducts,
+        agentic: resultBody.agentic,
+        toolCalls: resultBody.toolCalls,
       });
     } catch (requestError) {
       setError(
@@ -179,20 +191,44 @@ export default function ShoppingCopilot() {
             )}
 
             {isLoading && (
-              <p className="rounded-xl bg-cyan-500/10 border border-cyan-400/20 px-4 py-3 text-sm text-slate-200">
-                Searching the live catalog…
-              </p>
+              <div className="space-y-2 animate-pulse">
+                <div className="rounded-xl bg-cyan-500/10 border border-cyan-400/20 px-4 py-3 text-sm text-slate-200">
+                  <div className="flex items-center gap-2">
+                    <div className="size-2 rounded-full bg-cyan-400 animate-bounce" />
+                    <span>Analyzing your request…</span>
+                  </div>
+                </div>
+                <div className="h-20 rounded-xl bg-[#0F1D3A]/40 border border-cyan-400/10" />
+                <div className="h-24 rounded-xl bg-[#0F1D3A]/40 border border-cyan-400/10" />
+              </div>
             )}
             {error && (
-              <p role="alert" className="rounded-xl border border-rose-400/30 bg-rose-400/10 px-4 py-3 text-sm text-rose-200">
+              <div role="alert" className="rounded-xl border border-rose-400/30 bg-rose-400/10 px-4 py-3 text-sm text-rose-200">
                 {error}
-              </p>
+              </div>
             )}
             {result && (
               <>
+                {/* Agent Tool Execution Trace (if agentic) */}
+                {result.agentic && result.toolCalls && result.toolCalls.length > 0 && (
+                  <div className="space-y-1.5 px-1">
+                    {result.toolCalls.map((call, idx) => (
+                      <div key={idx} className="flex items-center gap-2 text-[10px] text-cyan-300/60 font-mono">
+                        <div className="size-1 rounded-full bg-cyan-400/40" />
+                        <span>EXECUTED: {call.tool.toUpperCase()}</span>
+                      </div>
+                    ))}
+                  </div>
+                )}
+
                 {/* Assistant answer bubble */}
-                <div className="rounded-2xl bg-[#112038] border border-sky-400/25 p-4 shadow-[0_4px_16px_rgba(0,0,0,0.3)]">
-                  <p className="text-sm leading-6 text-slate-100">
+                <div className="rounded-2xl bg-[#112038] border border-sky-400/25 p-4 shadow-[0_4px_16px_rgba(0,0,0,0.3)] group relative">
+                  {result.agentic && (
+                    <div className="absolute -top-2.5 -right-2.5 bg-gradient-to-br from-cyan-400 to-blue-500 text-[9px] font-bold px-2 py-0.5 rounded-full text-[#0B1526] shadow-lg">
+                      AGENTIC AI
+                    </div>
+                  )}
+                  <p className="text-sm leading-6 text-slate-100 whitespace-pre-wrap">
                     {result.answer}
                   </p>
                 </div>

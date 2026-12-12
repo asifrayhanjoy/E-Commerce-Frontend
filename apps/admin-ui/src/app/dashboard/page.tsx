@@ -5,6 +5,8 @@ import axios from "axios";
 import Link from "next/link";
 import ReliabilityCard from "./ReliabilityCard";
 import AiRiskObservabilityCard from "./AiRiskObservabilityCard";
+import ExecutiveTelemetryCard from "./ExecutiveTelemetryCard";
+import SearchIntelligenceCard from "./SearchIntelligenceCard";
 
 type RevenuePoint = {
   month: string;
@@ -449,6 +451,8 @@ const DashboardPage = () => {
 
       <ReliabilityCard />
       <AiRiskObservabilityCard />
+      <ExecutiveTelemetryCard />
+      <SearchIntelligenceCard />
 
       <section className="mt-6 grid gap-6 xl:grid-cols-[1.42fr_0.78fr]">
         <div className="rounded-md border border-[#101a31] bg-[#050810] p-7">

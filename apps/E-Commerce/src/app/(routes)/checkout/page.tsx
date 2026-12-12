@@ -2,6 +2,7 @@
 
 import { Suspense } from "react";
 import CheckoutClient from "@/components/checkout/CheckoutClient";
+import SmartRecoveryBanner from "@/components/checkout/SmartRecoveryBanner";
 
 const CheckoutFallback = () => (
   <main className="min-h-screen bg-[#fafafa] px-4 py-8">
@@ -13,6 +14,7 @@ export default function Page() {
   return (
     <Suspense fallback={<CheckoutFallback />}>
       <CheckoutClient />
+      <SmartRecoveryBanner />
     </Suspense>
   );
 }

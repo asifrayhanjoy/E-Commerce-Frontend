@@ -65,6 +65,12 @@ const sidebarSections: SidebarSection[] = [
     ],
   },
   {
+    title: "AI Growth",
+    items: [
+      { label: "Margin Guard & Pricing", href: "/dashboard/margin-guard", icon: Zap },
+    ],
+  },
+  {
     title: "Extras",
     items: [
       { label: "Discount Codes", href: "/dashboard/discount-codes", icon: TicketPercent },

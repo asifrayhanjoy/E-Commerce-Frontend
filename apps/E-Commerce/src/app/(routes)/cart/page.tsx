@@ -20,6 +20,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import axiosInstance from "@/utils/axiosinstance";
 import axios from "axios";
 import type { CheckoutGateway } from "@/components/checkout/CheckoutPaymentForm";
+import SmartRecoveryBanner from "@/components/checkout/SmartRecoveryBanner";
 
 const PRODUCT_IMAGE_FALLBACK = "/product-placeholder.svg";
 
@@ -649,6 +650,8 @@ export default function CartPage() {
         </div>
       )}
       </div>
+      {/* Smart Recovery Banner */}
+      <SmartRecoveryBanner />
     </main>
   );
 }
